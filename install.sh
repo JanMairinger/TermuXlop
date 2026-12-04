@@ -13,9 +13,14 @@ if [ -e "$launcher" ] || [ -L "$launcher" ]; then
     fi
 fi
 mkdir -p "$app/termuxlop"
-for file in __init__.py __main__.py banner.py config.py; do
+for file in __init__.py __main__.py banner.py config.py tools.py menus.py; do
     install -m 644 "$src/termuxlop/$file" "$app/termuxlop/$file"
 done
+if command -v git >/dev/null && git -C "$src" rev-parse HEAD > "$app/REVISION.tmp" 2>/dev/null; then
+    mv -f -- "$app/REVISION.tmp" "$app/REVISION"
+else
+    rm -f -- "$app/REVISION.tmp" "$app/REVISION"
+fi
 tmp="$(mktemp "$PREFIX/bin/.termuxlop.XXXXXX")"
 trap 'rm -f -- "$tmp"' EXIT
 {

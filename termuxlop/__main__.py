@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__
+from . import __version__, menus
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -16,7 +16,7 @@ TEXT = {
         "back": "Press Enter to return", "invalid": "Invalid option",
         "name": "Display name", "saved": "Settings saved",
         "setup": "Initial setup", "language": "Language",
-        "future": "SSH, network, Docker, AI and plugins are planned.",
+        "future": "Docker, AI, VPN and plugins are planned.",
         "badname": "Use 1–40 printable characters.",
     },
     "cs": {
@@ -26,7 +26,7 @@ TEXT = {
         "back": "Stiskni Enter pro návrat", "invalid": "Neplatná volba",
         "name": "Zobrazované jméno", "saved": "Nastavení uloženo",
         "setup": "První nastavení", "language": "Jazyk",
-        "future": "SSH, síťové nástroje, Docker, AI a pluginy jsou v plánu.",
+        "future": "Docker, AI, VPN a pluginy jsou v plánu.",
         "badname": "Použij 1–40 tisknutelných znaků.",
     },
 }
@@ -119,21 +119,44 @@ def main():
         clear()
         print(render(data["theme"]))
         print(f'\n{words["welcome"]}, {data["name"]}')
-        for number, key in (("01", "system"), ("02", "profile"),
-                            ("03", "theme"), ("04", "about"), ("00", "exit")):
-            print(f"{color(number, primary)}  {words[key]}")
+        lang, theme = data["language"], data["theme"]
+        menus.heading(menus.tr(lang, "MAIN MENU", "HLAVNÍ MENU"), theme)
+        for number, title in (
+            ("01", words["system"]),
+            ("02", menus.tr(lang, "SSH manager", "Správce SSH")),
+            ("03", menus.tr(lang, "Network tools", "Síťové nástroje")),
+            ("04", menus.tr(lang, "Applications", "Moje aplikace")),
+            ("05", words["profile"]),
+            ("06", words["theme"]),
+            ("07", menus.tr(lang, "Check remote revision", "Kontrola aktualizací")),
+            ("08", words["about"]),
+            ("00", words["exit"]),
+        ):
+            menus.option(number, title, theme)
+        menus.finish(theme)
         choice = input(f'\n{words["select"]}: ').strip()
         if choice in ("0", "00"):
             return 0
         if choice in ("1", "01"):
             system_info()
         elif choice in ("2", "02"):
-            data = profile(data)
-            print(TEXT[data["language"]]["saved"])
+            menus.profiles("servers", lang, theme)
+            continue
         elif choice in ("3", "03"):
-            data = choose_theme(data)
+            menus.network(lang, theme)
             continue
         elif choice in ("4", "04"):
+            menus.profiles("applications", lang, theme)
+            continue
+        elif choice in ("5", "05"):
+            data = profile(data)
+            print(TEXT[data["language"]]["saved"])
+        elif choice in ("6", "06"):
+            data = choose_theme(data)
+            continue
+        elif choice in ("7", "07"):
+            menus.updates(lang)
+        elif choice in ("8", "08"):
             print(f"TermuXlop {__version__} | GPL-3.0-only")
             print("https://github.com/JanMairinger/TermuXlop")
             print(f"Config: {config_path()}")

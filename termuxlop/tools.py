@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""User-owned profiles and explicit, bounded network operations."""
+import ipaddress
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import tempfile
+from pathlib import Path
+from .config import config_path
+
+def label(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 60 or not value.isprintable():
+        raise ValueError("Invalid name")
+    return value.strip()
+
+def host(value):
+    if not isinstance(value, str) or not value or len(value) > 253:
+        raise ValueError("Invalid host")
+    try:
+        return str(ipaddress.ip_address(value))
+    except ValueError:
+        pass
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.?", value):
+        raise ValueError("Use an IP address or ASCII hostname")
+    if any(not part or len(part) > 63 or part.startswith("-") or part.endswith("-")
+           for part in value.rstrip(".").split(".")):
+        raise ValueError("Invalid hostname")
+    return value
+
+def port(value):
+    if isinstance(value, bool) or not isinstance(value, (str, int)) or not str(value).isascii() or not str(value).isdigit():
+        raise ValueError("Invalid port")
+    value = int(value)
+    if not 1 <= value <= 65535:
+        raise ValueError("Port must be 1–65535")
+    return value
+
+def ssh_profile(data):
+    user = data["user"]
+    if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}", user):
+        raise ValueError("Invalid SSH username")
+    key = data.get("key", "")
+    if not isinstance(key, str) or len(key) > 1024 or (key and not key.isprintable()):
+        raise ValueError("Invalid key path")
+    return {"name": label(data["name"]), "host": host(data["host"]),
+            "user": user, "port": port(data["port"]), "key": key}
+
+def ssh_args(data):
+    data = ssh_profile(data)
+    args = ["ssh", "-p", str(data["port"]), "-l", data["user"]]
+    if data["key"]:
+        args += ["-i", str(Path(data["key"]).expanduser().absolute())]
+    return args + ["--", data["host"]]
+
+def app_profile(data):
+    command = data["command"]
+    if not isinstance(command, str) or not command.isprintable() or len(command) > 4096:
+        raise ValueError("Invalid command")
+    args = shlex.split(command)
+    if not args or not args[0] or args[0].startswith("-"):
+        raise ValueError("Enter an executable and optional arguments")
+    return {"name": label(data["name"]), "command": command}
+
+VALIDATORS = {"servers": ssh_profile, "applications": app_profile}
+
+def store_path(kind):
+    if kind not in VALIDATORS:
+        raise ValueError("Unknown profile type")
+    return config_path().parent / (kind + ".json")
+
+def read_profiles(kind, path=None):
+    path = path or store_path(kind)
+    try:
+        with path.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        return []
+    if not isinstance(data, list):
+        raise ValueError("Invalid profile list")
+    return [VALIDATORS[kind](entry) for entry in data]
+
+def write_profiles(kind, entries, path=None):
+    path = path or store_path(kind)
+    entries = [VALIDATORS[kind](entry) for entry in entries]
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".profiles-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(entries, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+def run(args, timeout=None):
+    if not shutil.which(args[0]):
+        raise ValueError("Executable not found: " + args[0])
+    try:
+        return subprocess.run(args, timeout=timeout, check=False).returncode
+    except subprocess.TimeoutExpired:
+        raise ValueError("Operation timed out") from None
+
+def ping(target):
+    return run(["ping", "-c", "4", host(target)], timeout=15)
+
+def resolve(target):
+    target = host(target)
+    # Use a subprocess so Android/system resolver delays are bounded.
+    import sys
+    script = "import socket,sys; print('\\n'.join(sorted({x[4][0] for x in socket.getaddrinfo(sys.argv[1],None)})))"
+    return run([sys.executable, "-c", script, target], timeout=15)
+
+def tcp_check(target, number):
+    target, number = host(target), port(number)
+    import sys
+    script = "import socket,sys; s=socket.create_connection((sys.argv[1],int(sys.argv[2])),timeout=4); s.close()"
+    return run([sys.executable, "-c", script, target, str(number)], timeout=12)
+
+def local_network():
+    return run(["ip", "address", "show"], timeout=8)
+
+def update_info():
+    # Read-only query, explicitly requested by the user.
+    return run(["git", "ls-remote", "https://github.com/JanMairinger/TermuXlop.git",
+                "refs/heads/main"], timeout=15)
