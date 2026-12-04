@@ -96,20 +96,10 @@ def capture(args):
     return rows
 
 def display(rows, lang):
-    running = sum(row["state"] == "running" for row in rows)
-    other = len(rows) - running
-    if lang == "cs":
-        print(f"\nCelkem: {len(rows)} | Běží: {running} | Ostatní: {other}")
-    else:
-        print(f"\nTotal: {len(rows)} | Running: {running} | Other: {other}")
-    for i, row in enumerate(rows, 1):
-        rgb = {"running": "55;220;115", "exited": "150;150;150",
-               "dead": "255;75;75", "paused": "255;185;50",
-               "restarting": "255;185;50"}.get(row["state"], "150;150;150")
-        print(f"{i:02} {color('●', rgb)} {row['name']}")
-        print(f"     {row['status']}")
-    if not rows:
-        print("Žádné kontejnery" if lang == "cs" else "No containers")
+    from .docker_ui import table
+    import shutil
+    print(table(rows, lang, width=max(4, shutil.get_terminal_size((66, 24)).columns-1),
+                size=max(1, len(rows))))
 
 def select(rows, value):
     if not value:

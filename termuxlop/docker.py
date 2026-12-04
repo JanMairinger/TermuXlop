@@ -2,7 +2,7 @@
 """Remote Docker CLI over an existing user-selected OpenSSH profile."""
 import re
 import shlex
-from . import tools, menus, docker_list
+from . import tools, menus, docker_list, docker_ui
 from .ssh_session import SSHSession
 
 CONTAINER_ACTIONS = {
@@ -83,11 +83,13 @@ def menu(lang, theme):
                          "Sdílení SSH nedostupné; používám samostatná spojení."))
                 session = None
         while True:
-            menus.heading("Docker | " + profile["name"], theme)
-            print(f"│ {profile['user']}@{profile['host']}:{profile['port']}")
-            print("│ " + ("sudo docker" if sudo else "docker"))
-            if session is not None:
-                print("│ " + tr(lang, "SSH reuse enabled", "Opakované SSH povoleno"))
+            docker_ui.clear()
+            print(docker_ui.panel([" TERMUXLOP / DOCKER MANAGER",
+                  " Server: " + profile["name"],
+                  f" {profile['user']}@{profile['host']}:{profile['port']}",
+                  " Mode: " + ("sudo docker" if sudo else "docker") +
+                  (" | SSH reuse ON" if session is not None else " | SSH reuse OFF")], theme))
+            menus.heading(tr(lang, "OPERATIONS", "OPERACE"), theme)
             actions = (
                 ("1", "ps", "All containers (numbered)", "Všechny kontejnery (číslované)"),
                 ("2", "stats", "CPU / RAM usage", "Vytížení CPU / RAM"),
@@ -117,12 +119,9 @@ def menu(lang, theme):
                 name = None
                 if action == "ps" or action in CONTAINER_ACTIONS:
                     rows = docker_list.capture(command_args(profile, "structured_ps", sudo=sudo, session=session))
-                    docker_list.display(rows, lang)
-                    if action == "ps" or not rows:
-                        menus.pause(lang)
+                    selected = docker_ui.browse(rows, lang, theme, select_action=(action != "ps"))
+                    if action == "ps":
                         continue
-                    selected = docker_list.select(rows, input(tr(lang, "Container number (Enter cancels): ",
-                                                                "Číslo kontejneru (Enter zruší): ")).strip())
                     if selected is None:
                         continue
                     target = selected["id"]
