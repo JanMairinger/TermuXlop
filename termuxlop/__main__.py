@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker
+from . import __version__, menus, docker, bios
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -121,7 +121,7 @@ def main():
         print(f'\n{words["welcome"]}, {data["name"]}')
         lang, theme = data["language"], data["theme"]
         menus.heading(menus.tr(lang, "MAIN MENU", "HLAVNÍ MENU"), theme)
-        for number, title in (
+        options = (
             ("01", words["system"]),
             ("02", menus.tr(lang, "SSH manager", "Správce SSH")),
             ("03", menus.tr(lang, "Network tools", "Síťové nástroje")),
@@ -132,10 +132,14 @@ def main():
             ("08", words["about"]),
             ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
             ("00", words["exit"]),
-        ):
-            menus.option(number, title, theme)
+        )
+        for number,title in options:
+            menus.option(number,title,theme)
         menus.finish(theme)
-        choice = input(f'\n{words["select"]}: ').strip()
+        used,choice=bios.choose(menus.tr(lang,"MAIN MENU","HLAVNÍ MENU"),list(options),theme,
+                               f'{words["welcome"]}, {data["name"]} | v{__version__}')
+        if not used:
+            choice=input(f'\n{words["select"]}: ').strip()
         if choice in ("0", "00"):
             return 0
         if choice in ("1", "01"):

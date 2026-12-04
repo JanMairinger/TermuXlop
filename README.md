@@ -4,7 +4,7 @@
 
 An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](https://xlop.cz/).
 
-## v0.3.2 — development preview
+## v0.4.0 — BIOS development preview
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
@@ -41,11 +41,15 @@ python -m termuxlop --version
 python -m unittest discover -s tests -v
 ```
 
+## BIOS interface
+
+The main and Docker menus plus the Docker container list support optional Python curses navigation (arrow keys, Enter, Page Up/Down, Esc). Docker list R refreshes the snapshot; Enter opens details and actions. If curses or an interactive terminal is unavailable, the numeric interface remains available. Force it with `TERMUXLOP_PLAIN=1 termuxlop`. SSH and sudo prompts run outside curses. Other modules still use the existing numeric interface.
+
 ## Remote Docker manager
 
 Select menu 09, choose an existing SSH profile and select normal Docker access or sudo (interactive authentication). Docker must already be installed on the remote host. The remote SSH account must be authorized to use Docker; do not grant new permissions merely to use this toolkit. No local Docker installation, exposed Docker socket or new server agent is required.
 
-Start with the BIOS-style container table or version check. The table adapts to terminal width, shows totals and health, and pages locally with N/P; enter a container number to see full details. Long names are shortened only for display. Status colors distinguish running, healthy, unhealthy, starting, paused, restarting and exited containers. On narrow screens the status detail column is omitted. No extra remote calls are needed while paging. Start, stop and restart select the container by number, bind the operation to its full ID and require an explicit YES (English) or ANO (Czech). These operations can interrupt services. No container/image deletion, prune, arbitrary remote shell commands or automatic updates are included. Optional SSH connection reuse uses a private temporary OpenSSH control socket and a five-minute idle timeout. It is closed on leaving the Docker menu (best effort); an expired or unavailable socket may require fresh authentication. Existing SSH agent support and host-key verification apply. Sudo may still prompt separately for each operation; the app never stores passwords or changes sudo policy. Compose listing requires the Compose plugin on the remote server. Logs may contain sensitive data; treat output accordingly.
+Start with the BIOS-style container table or version check. Container details show image, ports, networks, creation time, mounts and full ID; explicit inspection additionally shows restart count, PID, health, OOM status, resource limits and restart policy. Environment variables and full raw inspect output are intentionally excluded. Per-container and global resource snapshots include CPU, RAM, network I/O, block I/O and PIDs. Docker host information, networks and volumes are read-only menu entries. The table adapts to terminal width, shows totals and health, and pages locally with N/P; enter a container number to see full details. Long names are shortened only for display. Status colors distinguish running, healthy, unhealthy, starting, paused, restarting and exited containers. On narrow screens the status detail column is omitted. No extra remote calls are needed while paging. Start, stop and restart select the container by number, bind the operation to its full ID and require an explicit YES (English) or ANO (Czech). These operations can interrupt services. No container/image deletion, prune, arbitrary remote shell commands or automatic updates are included. Optional SSH connection reuse uses a private temporary OpenSSH control socket and a five-minute idle timeout. It is closed on leaving the Docker menu (best effort); an expired or unavailable socket may require fresh authentication. Existing SSH agent support and host-key verification apply. Sudo may still prompt separately for each operation; the app never stores passwords or changes sudo policy. Compose listing requires the Compose plugin on the remote server. Logs may contain sensitive data; treat output accordingly.
 
 ## Roadmap (not implemented yet)
 

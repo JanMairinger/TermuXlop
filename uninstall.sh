@@ -11,7 +11,7 @@ if [ -e "$launcher" ] || [ -L "$launcher" ]; then
     rm -- "$launcher"
 fi
 app="$HOME/.local/share/termuxlop/termuxlop"
-for file in __init__.py __main__.py banner.py config.py tools.py menus.py docker.py docker_list.py ssh_session.py docker_ui.py; do
+for file in __init__.py __main__.py banner.py config.py tools.py menus.py docker.py docker_list.py ssh_session.py docker_ui.py bios.py; do
     rm -f -- "$app/$file"
 done
 rm -f -- "$HOME/.local/share/termuxlop/REVISION"

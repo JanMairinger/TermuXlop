@@ -21,7 +21,9 @@ def parse_row(raw):
         raise ValueError("Docker returned an invalid full container ID")
     return dict(id=ident, name=clean(obj.get("Names", "")),
                 state=clean(obj.get("State", "")).lower(),
-                status=clean(obj.get("Status", "")), image=clean(obj.get("Image", "")))
+                status=clean(obj.get("Status", "")), image=clean(obj.get("Image", "")),
+                ports=clean(obj.get("Ports", "")), networks=clean(obj.get("Networks", "")),
+                created=clean(obj.get("CreatedAt", "")), mounts=clean(obj.get("Mounts", "")))
 
 def consume(stream, output):
     """Recognize marked rows at line starts; relay all other bytes immediately."""

@@ -2,11 +2,27 @@
 """Remote Docker CLI over an existing user-selected OpenSSH profile."""
 import re
 import shlex
-from . import tools, menus, docker_list, docker_ui
+from . import tools, menus, docker_list, docker_ui, bios
 from .ssh_session import SSHSession
 
 CONTAINER_ACTIONS = {
     "logs": ["logs", "--tail", "100"],
+    "inspect": ["inspect", "--type", "container", "--format", (
+        "Name: {{.Name}}\nID: {{.Id}}\nImage: {{.Config.Image}}\n"
+        "Created: {{.Created}}\nState: {{.State.Status}}\n"
+        "Started: {{.State.StartedAt}}\nFinished: {{.State.FinishedAt}}\n"
+        "PID: {{.State.Pid}}\nExit code: {{.State.ExitCode}}\n"
+        "OOM killed: {{.State.OOMKilled}}\nRestarts: {{.RestartCount}}\n"
+        "Health: {{if .State.Health}}{{.State.Health.Status}}{{else}}not configured{{end}}\n"
+        "Restart policy: {{.HostConfig.RestartPolicy.Name}}\n"
+        "Memory limit bytes: {{.HostConfig.Memory}}\n"
+        "Nano CPUs: {{.HostConfig.NanoCpus}}\n"
+        "Ports: {{json .NetworkSettings.Ports}}\n"
+        "Networks: {{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}\n"
+        "Mounts: {{range .Mounts}}{{.Type}}:{{.Destination}} (rw={{.RW}}) {{end}}"
+    )],
+    "container_stats": ["stats", "--no-stream", "--format",
+                        "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}\t{{.PIDs}}"],
     "start": ["start"],
     "stop": ["stop"],
     "restart": ["restart"],
@@ -14,11 +30,14 @@ CONTAINER_ACTIONS = {
 MUTATIONS = frozenset(("start", "stop", "restart"))
 READ_ACTIONS = {
     "ps": ["ps", "-a", "--format", "table {{.Names}}\t{{.Status}}\t{{.Image}}"],
-    "stats": ["stats", "--no-stream", "--format", "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}"],
+    "stats": ["stats", "--no-stream", "--format", "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.NetIO}}\t{{.BlockIO}}\t{{.PIDs}}"],
     "images": ["image", "ls"],
     "compose": ["compose", "ls", "--all"],
     "version": ["version"],
     "disk": ["system", "df"],
+    "info": ["info", "--format", "Docker: {{.ServerVersion}}\nOS: {{.OperatingSystem}}\nKernel: {{.KernelVersion}}\nArchitecture: {{.Architecture}}\nCPUs: {{.NCPU}}\nRAM bytes: {{.MemTotal}}\nStorage driver: {{.Driver}}\nContainers: {{.Containers}}\nImages: {{.Images}}"],
+    "networks": ["network", "ls"],
+    "volumes": ["volume", "ls"],
 }
 
 def container_name(value):
@@ -57,6 +76,43 @@ def confirm(lang, profile, action, target, name=None):
     print(f"docker {action} {target}")
     token = "ANO" if lang == "cs" else "YES"
     return input(tr(lang, f"Type {token} to confirm: ", f"Potvrď napsáním {token}: ")).strip() == token
+
+def detail(profile, row, lang, theme, sudo, session):
+    tr = menus.tr
+    actions = (
+        ("1","inspect","Detailed inspection","Podrobný detail"),
+        ("2","container_stats","CPU / RAM / I/O / PIDs","CPU / RAM / I/O / procesy"),
+        ("3","logs","Last 100 log lines","Posledních 100 řádků logu"),
+        ("4","start","Start","Spustit"),
+        ("5","stop","Stop","Zastavit"),
+        ("6","restart","Restart","Restartovat"),
+    )
+    while True:
+        docker_ui.clear()
+        print(docker_ui.panel([" CONTAINER / DETAIL", " "+row["name"],
+                               " "+row["status"], " Image: "+row["image"]],theme))
+        for key in ("id","created","ports","networks","mounts"):
+            print(f"{key}: {row.get(key) or '-'}")
+        options=[(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))]
+        used,choice=bios.choose("CONTAINER ACTIONS",options,theme,row["name"])
+        if not used:
+            for n,title in options:
+                menus.option(n,title,theme)
+            choice=input("> ").strip()
+        if choice in ("0","00","",None):
+            return
+        action=next((a for n,a,_,_ in actions if n==choice),None)
+        if action is None:
+            continue
+        approved=action not in MUTATIONS or confirm(lang,profile,action,row["id"],row["name"])
+        if not approved:
+            continue
+        code=execute(profile,action,row["id"],sudo=sudo,confirmed=approved,session=session)
+        print(f"Exit code: {code}")
+        menus.pause(lang)
+        # Re-fetch the container list after a state change, even on failure.
+        if action in MUTATIONS:
+            return
 
 def menu(lang, theme):
     tr = menus.tr
@@ -101,12 +157,17 @@ def menu(lang, theme):
                 ("8", "compose", "Compose projects", "Compose projekty"),
                 ("9", "disk", "Docker disk usage", "Využití disků Dockeru"),
                 ("10", "version", "Docker version / connection", "Verze Dockeru / spojení"),
+                ("11", "info", "Docker host information", "Informace o Docker serveru"),
+                ("12", "networks", "Docker networks", "Docker sítě"),
+                ("13", "volumes", "Docker volumes", "Docker svazky"),
             )
             for number, action, en, cs in actions:
                 menus.option(number, tr(lang, en, cs), theme)
             menus.option("0", tr(lang, "Back", "Zpět"), theme)
             menus.finish(theme)
-            choice = input("> ").strip()
+            used, choice = bios.choose("DOCKER MANAGER", [(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))], theme, profile["name"]+" | "+("sudo docker" if sudo else "docker"))
+            if not used:
+                choice = input("> ").strip()
             if choice.isascii() and choice.isdigit() and len(choice) <= 3:
                 choice = str(int(choice))
             if choice in ("0", "00", ""):
@@ -118,9 +179,16 @@ def menu(lang, theme):
                 target = None
                 name = None
                 if action == "ps" or action in CONTAINER_ACTIONS:
-                    rows = docker_list.capture(command_args(profile, "structured_ps", sudo=sudo, session=session))
-                    selected = docker_ui.browse(rows, lang, theme, select_action=(action != "ps"))
+                    while True:
+                        rows = docker_list.capture(command_args(profile, "structured_ps", sudo=sudo, session=session))
+                        used, selected = bios.containers(rows, lang, theme, select_action=(action != "ps"))
+                        if not used:
+                            selected = docker_ui.browse(rows, lang, theme, select_action=(action != "ps"))
+                        if selected != "refresh":
+                            break
                     if action == "ps":
+                        if isinstance(selected, dict):
+                            detail(profile, selected, lang, theme, sudo, session)
                         continue
                     if selected is None:
                         continue
