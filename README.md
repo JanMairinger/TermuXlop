@@ -20,7 +20,7 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 ### Install on Termux
 
 ```bash
-pkg install git python openssh iputils iproute2
+pkg install git python openssh iproute2
 git clone https://github.com/JanMairinger/TermuXlop.git
 cd TermuXlop
 bash install.sh
@@ -28,6 +28,8 @@ termuxlop
 ```
 
 The installer copies the application into `~/.local/share/termuxlop` and creates a launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, run `bash uninstall.sh` from the checkout; personal settings are retained.
+
+Ping normally uses the existing Termux/Android `ping` command; `iputils` is not a required package. Check availability with `command -v ping`. OpenSSH and iproute2 are only needed for their respective tools; Android may restrict local interface information.
 
 ### Try without installation
 
