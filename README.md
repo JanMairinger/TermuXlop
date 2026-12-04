@@ -4,7 +4,7 @@
 
 An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](https://xlop.cz/).
 
-## v0.4.0 — BIOS development preview
+## v0.5.0 — Control Center development preview
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
@@ -40,6 +40,10 @@ python -m termuxlop --banner
 python -m termuxlop --version
 python -m unittest discover -s tests -v
 ```
+
+## Control Center
+
+The main UI has Dashboard, Servers, Docker, Tools and Setup tabs (left/right arrows, Enter). The Dashboard uses the user's saved SSH profiles, without hard-coded hosts. Press R to collect read-only Linux snapshots concurrently (up to four hosts); no SSH password prompts in this mode. Unknown host keys or encrypted keys without an agent may prevent collection. Enter opens a selected host's details and allows an explicit interactive SSH refresh. The status AUTH/SSH ERROR/TIMEOUT does not mean the host is offline. Metrics are in-memory snapshots, not continuous monitoring; missing measurements show N/A. No remote agent or sudo is required for these Linux metrics. CPU is sampled over one second, RAM uses MemAvailable, disk usage refers to the root filesystem, and load is the 1/5/15-minute average. Use the existing SSH agent or manually unlock a key for password-free batch monitoring. No passwords are saved. The numeric fallback has menu 10 for server monitoring.
 
 ## BIOS interface
 

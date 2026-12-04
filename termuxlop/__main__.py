@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios
+from . import __version__, menus, docker, bios, control
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -113,6 +113,8 @@ def main():
     if not sys.stdin.isatty():
         print("Interactive terminal required.", file=sys.stderr)
         return 2
+    cache = {}
+    navigation = {}
     while True:
         words = TEXT[data["language"]]
         primary, accent = THEMES[data["theme"]]
@@ -131,13 +133,13 @@ def main():
             ("07", menus.tr(lang, "Check remote revision", "Kontrola aktualizací")),
             ("08", words["about"]),
             ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
+            ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
             ("00", words["exit"]),
         )
         for number,title in options:
             menus.option(number,title,theme)
         menus.finish(theme)
-        used,choice=bios.choose(menus.tr(lang,"MAIN MENU","HLAVNÍ MENU"),list(options),theme,
-                               f'{words["welcome"]}, {data["name"]} | v{__version__}')
+        used,choice=control.choose(data,cache,navigation)
         if not used:
             choice=input(f'\n{words["select"]}: ').strip()
         if choice in ("0", "00"):
@@ -168,6 +170,9 @@ def main():
             print(words["future"])
         elif choice in ("9", "09"):
             docker.menu(lang, theme)
+            continue
+        elif choice == "10":
+            control.plain_monitor(data,cache)
             continue
         else:
             print(words["invalid"])
