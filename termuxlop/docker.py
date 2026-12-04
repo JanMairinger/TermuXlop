@@ -94,7 +94,10 @@ def detail(profile, row, lang, theme, sudo, session):
         for key in ("id","created","ports","networks","mounts"):
             print(f"{key}: {row.get(key) or '-'}")
         options=[(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))]
-        used,choice=bios.choose("CONTAINER ACTIONS",options,theme,row["name"])
+        used,choice=bios.choose(tr(lang,"CONTAINER ACTIONS","AKCE KONTEJNERU"),options,theme,
+                                "\n".join((row["name"],"Status: "+row["status"],"Image: "+row["image"],
+                                           "Ports: "+(row.get("ports") or "-"),
+                                           "Networks: "+(row.get("networks") or "-"))))
         if not used:
             for n,title in options:
                 menus.option(n,title,theme)
@@ -183,7 +186,7 @@ def menu(lang, theme):
                         rows = docker_list.capture(command_args(profile, "structured_ps", sudo=sudo, session=session))
                         used, selected = bios.containers(rows, lang, theme, select_action=(action != "ps"))
                         if not used:
-                            selected = docker_ui.browse(rows, lang, theme, select_action=(action != "ps"))
+                            selected = docker_ui.browse(rows, lang, theme, select_action=True)
                         if selected != "refresh":
                             break
                     if action == "ps":

@@ -35,3 +35,17 @@ class BiosTests(unittest.TestCase):
 
     def test_host_info(self):
         self.assertIn("NCPU",docker.command_args(PROFILE,"info")[-1])
+
+    def test_navigation(self):
+        class Keys:
+            KEY_UP=1
+            KEY_DOWN=2
+            KEY_PPAGE=3
+            KEY_NPAGE=4
+            KEY_HOME=5
+            KEY_END=6
+        self.assertEqual(bios.move(0,Keys.KEY_UP,25,10,Keys),0)
+        self.assertEqual(bios.move(4,Keys.KEY_NPAGE,25,10,Keys),14)
+        self.assertEqual(bios.move(24,Keys.KEY_DOWN,25,10,Keys),24)
+        self.assertEqual(bios.move(7,Keys.KEY_HOME,25,10,Keys),0)
+        self.assertEqual(bios.move(7,Keys.KEY_END,25,10,Keys),24)

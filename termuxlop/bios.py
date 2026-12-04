@@ -2,8 +2,8 @@
 """Optional curses UI. Never run SSH while curses owns the terminal."""
 import os
 import sys
-import textwrap
 from .docker_ui import cells, fit, status, counts
+from .banner import LOGO, LOGO_WIDTH
 
 def available():
     return (sys.stdin.isatty() and sys.stdout.isatty()
@@ -86,12 +86,23 @@ def choice_screen(win,title,options,theme,subtitle):
     while True:
         win.erase()
         h,w=win.getmaxyx()
-        visible=max(1,h-5)
-        first=(selected//visible)*visible
+        if h<8 or w<20:
+            raise c.error("Terminal too small")
         bar(win,0," TERMUXLOP / "+title,p,c)
-        put(win,1,1,subtitle,p.get("main",0))
-        for y,(number,label) in enumerate(options[first:first+visible],3):
-            i=first+y-3
+        notes=subtitle.splitlines()
+        max_notes=max(1,min(5,h-10))
+        notes=notes[:max_notes]
+        for y,note in enumerate(notes,1):
+            put(win,y,1,note,p.get("main",0))
+        start=2+len(notes)
+        if title in ("MAIN MENU","HLAVNÍ MENU") and w>=LOGO_WIDTH+2 and h>=24:
+            for y,line in enumerate(LOGO,start):
+                put(win,y,max(1,(w-LOGO_WIDTH)//2),line,p.get("main",0)|c.A_BOLD)
+            start+=len(LOGO)+1
+        visible=max(1,h-start-2)
+        first=(selected//visible)*visible
+        for y,(number,label) in enumerate(options[first:first+visible],start):
+            i=first+y-start
             attr=p.get("normal",0)
             if i==selected:
                 attr|=c.A_REVERSE|c.A_BOLD
@@ -129,6 +140,8 @@ def containers_screen(win,rows,lang,theme,select_action):
     while True:
         win.erase()
         h,w=win.getmaxyx()
+        if h<14 or w<24:
+            raise c.error("Terminal too small for container browser")
         width=max(1,w-2)
         visible=max(1,h-11)
         first=(index//visible)*visible
@@ -154,8 +167,9 @@ def containers_screen(win,rows,lang,theme,select_action):
             put(win,h-5,1,"Status: "+row["status"])
             put(win,h-4,1,"Ports: "+(row.get("ports") or "-"))
             put(win,h-3,1,"Networks: "+(row.get("networks") or "-"))
-        bar(win,h-2," Enter: "+("Select" if select_action else "Detail / Actions")+" | PgUp/PgDn",p,c)
-        bar(win,h-1," ↑↓ / j k | 0 / Esc Back | R Refresh",p,c)
+        enter=("Výběr" if select_action else "Detail / Akce") if lang=="cs" else ("Select" if select_action else "Detail / Actions")
+        bar(win,h-2," Enter: "+enter+" | PgUp/PgDn",p,c)
+        bar(win,h-1," ↑↓ / j k | 0 / Esc Zpět | R Obnovit" if lang=="cs" else " ↑↓ / j k | 0 / Esc Back | R Refresh",p,c)
         win.refresh()
         key=win.getch()
         if key in (27,ord("q"),ord("0")):
