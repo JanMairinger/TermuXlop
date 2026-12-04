@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus
+from . import __version__, menus, docker
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -16,7 +16,7 @@ TEXT = {
         "back": "Press Enter to return", "invalid": "Invalid option",
         "name": "Display name", "saved": "Settings saved",
         "setup": "Initial setup", "language": "Language",
-        "future": "Docker, AI, VPN and plugins are planned.",
+        "future": "AI, VPN and plugins are planned.",
         "badname": "Use 1–40 printable characters.",
     },
     "cs": {
@@ -26,7 +26,7 @@ TEXT = {
         "back": "Stiskni Enter pro návrat", "invalid": "Neplatná volba",
         "name": "Zobrazované jméno", "saved": "Nastavení uloženo",
         "setup": "První nastavení", "language": "Jazyk",
-        "future": "Docker, AI, VPN a pluginy jsou v plánu.",
+        "future": "AI, VPN a pluginy jsou v plánu.",
         "badname": "Použij 1–40 tisknutelných znaků.",
     },
 }
@@ -130,6 +130,7 @@ def main():
             ("06", words["theme"]),
             ("07", menus.tr(lang, "Check remote revision", "Kontrola aktualizací")),
             ("08", words["about"]),
+            ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
             ("00", words["exit"]),
         ):
             menus.option(number, title, theme)
@@ -161,6 +162,9 @@ def main():
             print("https://github.com/JanMairinger/TermuXlop")
             print(f"Config: {config_path()}")
             print(words["future"])
+        elif choice in ("9", "09"):
+            docker.menu(lang, theme)
+            continue
         else:
             print(words["invalid"])
         input(TEXT[data["language"]]["back"])

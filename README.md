@@ -4,7 +4,7 @@
 
 An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](https://xlop.cz/).
 
-## v0.2.0 — development preview
+## v0.3.0 — development preview
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
@@ -13,6 +13,7 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 - SSH profile manager: add, edit, delete and connect via OpenSSH; optional identity file path, no stored passwords.
 - Network tools: ping, DNS resolution, single TCP port check, local interfaces (Android may restrict visibility).
 - Application launcher: user-owned commands with arguments, explicit confirmation before execution; no implicit shell.
+- Remote Docker manager: list containers, CPU/RAM snapshot, last 100 log lines, images, Compose projects, disk usage and Docker version; explicitly confirmed start/stop/restart.
 - Read-only GitHub main revision check; updates remain manual.
 - No required account, root, telemetry, external Python dependencies or XLOP infrastructure.
 - Local settings in `$XDG_CONFIG_HOME/termuxlop/settings.json` (defaults to `~/.config/termuxlop/settings.json`).
@@ -40,9 +41,15 @@ python -m termuxlop --version
 python -m unittest discover -s tests -v
 ```
 
+## Remote Docker manager
+
+Select menu 09, choose an existing SSH profile and select normal Docker access or sudo (interactive authentication). Docker must already be installed on the remote host. The remote SSH account must be authorized to use Docker; do not grant new permissions merely to use this toolkit. No local Docker installation, exposed Docker socket or new server agent is required.
+
+Start with the container list or version check. Start, stop and restart require the exact container name/ID and an explicit YES (English) or ANO (Czech). These operations can interrupt services. No container/image deletion, prune, arbitrary remote shell commands or automatic updates are included. Each operation uses an SSH connection; existing OpenSSH configuration and host-key verification apply. Compose listing requires the Compose plugin on the remote server. Logs may contain sensitive data; treat output accordingly.
+
 ## Roadmap (not implemented yet)
 
-Advanced terminal customization; Docker and AI connections; VPN integration and plugin system. All connections will be user-configured.
+Advanced terminal customization; AI connections; VPN integration and plugin system. All connections will be user-configured.
 
 ## Privacy and security
 
@@ -50,7 +57,7 @@ Do not commit passwords, tokens, private keys or personal server configurations.
 
 ## Čeština
 
-TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spuštění si zvolíš vlastní jméno a jazyk; motiv můžeš změnit v menu. Instalace neupravuje `.bashrc` ani jinou konfiguraci shellu. SSH, síťové nástroje a vlastní aplikace jsou dostupné; Docker a AI jsou zatím v plánu.
+TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spuštění si zvolíš vlastní jméno a jazyk; motiv můžeš změnit v menu. Instalace neupravuje `.bashrc` ani jinou konfiguraci shellu. SSH, síťové nástroje a vlastní aplikace jsou dostupné; správce Dockeru je dostupný přes SSH; AI je zatím v plánu.
 
 ## License
 
