@@ -64,7 +64,9 @@ def command_args(profile, action, container=None, sudo=False, session=None):
 def execute(profile, action, container=None, sudo=False, confirmed=False, session=None):
     if action in MUTATIONS and confirmed is not True:
         raise ValueError("Explicit confirmation required")
-    return tools.run(command_args(profile, action, container, sudo, session))
+    if action in MUTATIONS and not re.fullmatch(r"[a-f0-9]{64}", container or ""):
+        raise ValueError("A full container ID is required for changes")
+    return docker_list.safe_run(command_args(profile, action, container, sudo, session))
 
 def confirm(lang, profile, action, target, name=None):
     tr = menus.tr
@@ -110,6 +112,8 @@ def detail(profile, row, lang, theme, sudo, session):
         approved=action not in MUTATIONS or confirm(lang,profile,action,row["id"],row["name"])
         if not approved:
             continue
+        if action == "logs":
+            print(tr(lang, "Logs may contain secrets. Do not share them.", "Logy mohou obsahovat tajné údaje. Nesdílej je."))
         code=execute(profile,action,row["id"],sudo=sudo,confirmed=approved,session=session)
         print(f"Exit code: {code}")
         menus.pause(lang)
@@ -201,6 +205,8 @@ def menu(lang, theme):
                 if not approved:
                     print(tr(lang, "Cancelled.", "Zrušeno."))
                     continue
+                if action == "logs":
+                    print(tr(lang, "Logs may contain secrets. Do not share them.", "Logy mohou obsahovat tajné údaje. Nesdílej je."))
                 result = execute(profile, action, target, sudo=sudo, confirmed=approved, session=session)
                 print(f"Exit code: {result}")
                 if result:

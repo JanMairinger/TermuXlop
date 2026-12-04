@@ -29,19 +29,19 @@ class DockerTests(unittest.TestCase):
                 docker.command_args(PROFILE, action)
 
     def test_mutations_require_confirmation(self):
-        with patch("termuxlop.docker.tools.run") as run:
+        with patch("termuxlop.docker.docker_list.safe_run") as run:
             for action in docker.MUTATIONS:
                 with self.assertRaises(ValueError):
                     docker.execute(PROFILE, action, "web")
             run.assert_not_called()
 
     def test_confirmed_restart(self):
-        with patch("termuxlop.docker.tools.run", return_value=0) as run:
-            self.assertEqual(docker.execute(PROFILE, "restart", "web", confirmed=True), 0)
-            self.assertEqual(shlex.split(run.call_args.args[0][-1]), ["docker", "restart", "web"])
+        with patch("termuxlop.docker.docker_list.safe_run", return_value=0) as run:
+            self.assertEqual(docker.execute(PROFILE, "restart", "a"*64, confirmed=True), 0)
+            self.assertEqual(shlex.split(run.call_args.args[0][-1]), ["docker", "restart", "a"*64])
 
     def test_read_only(self):
-        with patch("termuxlop.docker.tools.run", return_value=0) as run:
+        with patch("termuxlop.docker.docker_list.safe_run", return_value=0) as run:
             for action in docker.READ_ACTIONS:
                 self.assertEqual(docker.execute(PROFILE, action), 0)
             self.assertEqual(run.call_count, len(docker.READ_ACTIONS))

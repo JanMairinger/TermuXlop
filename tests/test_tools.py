@@ -10,7 +10,11 @@ class ToolTests(unittest.TestCase):
         return dict(name="Example", host="example.org", user="alice", port=22, key="")
 
     def test_ssh_arguments(self):
-        self.assertEqual(tools.ssh_args(self.profile()), ["ssh", "-p", "22", "-l", "alice", "--", "example.org"])
+        args = tools.ssh_args(self.profile())
+        self.assertEqual(args[0], "ssh")
+        self.assertEqual(args[-6:], ["-p", "22", "-l", "alice", "--", "example.org"])
+        self.assertIn("StrictHostKeyChecking=ask", args)
+        self.assertIn("ForwardAgent=no", args)
 
     def test_ssh_reject_option_injection(self):
         for value in ("-oProxyCommand=bad", "foo bar", "foo;bar", "a..b"):

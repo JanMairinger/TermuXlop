@@ -34,7 +34,10 @@ def edit_entry(kind, lang, old=None):
         port = field(lang, "Port", "Port", str(old.get("port", 22)))
         key = field(lang, "Private key path (optional, '-' clears)", "Cesta ke klíči (volitelná, '-' vymaže)", old.get("key", ""))
         return tools.ssh_profile(dict(name=name, host=target, user=user, port=port, key="" if key == "-" else key))
-    command = field(lang, "Command and arguments (no shell, no secrets)", "Příkaz a argumenty (bez shellu a tajných údajů)", old.get("command", ""))
+    from getpass import getpass
+    command = getpass(tr(lang, "Command (hidden input; no secrets; Enter keeps old): ",
+                         "Příkaz (skrytý vstup; bez tajných údajů; Enter ponechá původní): ")).strip() or old.get("command", "")
+    tools.reject_secret(command)
     return tools.app_profile(dict(name=name, command=command))
 
 def index_for(entries, lang):
@@ -87,7 +90,11 @@ def profiles(kind, lang, theme):
             elif choice == "1":
                 entry = entries[i]
                 args = tools.ssh_args(entry) if kind == "servers" else shlex.split(entry["command"])
-                print(tr(lang, "Running: ", "Spouštím: ") + shlex.join(args))
+                if kind == "applications":
+                    tools.reject_secret(entry["command"])
+                    print(tr(lang, "Running saved application: ", "Spouštím uloženou aplikaci: ") + entry["name"])
+                else:
+                    print(tr(lang, "Connecting: ", "Připojuji: ") + entry["name"])
                 if kind == "applications" and input(tr(lang, "Run this command? [y/N]: ", "Spustit příkaz? [a/N]: ")).lower() not in (("a", "ano") if lang == "cs" else ("y", "yes")):
                     continue
                 print(f"Exit code: {tools.run(args)}")

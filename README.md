@@ -4,7 +4,7 @@
 
 An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](https://xlop.cz/).
 
-## v0.5.0 — Control Center development preview
+## v0.5.1 — Security hardening preview
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
@@ -61,7 +61,7 @@ Advanced terminal customization; AI connections; VPN integration and plugin syst
 
 ## Privacy and security
 
-Do not commit passwords, tokens, private keys or personal server configurations. This preview stores display name, language, theme, SSH connection metadata (including optional key paths), and user-defined application commands locally. Never put secrets into command arguments. SSH uses normal OpenSSH host-key verification. Network queries and application commands execute only when explicitly selected. No automatic remote connections or software updates are performed.
+Do not commit passwords, tokens, private keys or personal server configurations. This preview stores display name, language, theme, SSH connection metadata (including optional key paths), and user-defined application commands locally. Never put secrets into command arguments. SSH explicitly checks host keys (interactive ask, batch yes), disables agent/X11 forwarding and incidental port forwarding, local commands and implicit multiplexing. Optional Docker connection reuse is explicit. Configuration permissions are repaired on access and symlinks/non-regular/hard-linked files are rejected. Docker output control characters are filtered; logs may still contain secrets. Common credential arguments are rejected in saved application commands; this is only a heuristic. See [SECURITY.md](SECURITY.md). Run `python scripts/check_secrets.py` before pushing; the GitHub workflow repeats this check and the tests. Network queries and application commands execute only when explicitly selected. No automatic remote connections or software updates are performed.
 
 ## Čeština
 

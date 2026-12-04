@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Capture structured Docker rows while forwarding interactive SSH/sudo prompts."""
+import codecs
 import json
 import re
 import subprocess
@@ -77,12 +78,54 @@ def consume(stream, output):
         raise ValueError("Duplicate Docker container IDs")
     return rows
 
+class SafeOutput:
+    """Strip terminal control characters from remote output, keep UTF-8."""
+    def __init__(self, output):
+        self.output = output
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
+
+    def write(self, data):
+        text = self.decoder.decode(data)
+        self.output.write("".join(c if c.isprintable() or c in "\n\t" else "" for c in text).encode("utf-8"))
+
+    def flush(self):
+        self.output.flush()
+
+    def finish(self):
+        text = self.decoder.decode(b"", final=True)
+        self.output.write("".join(c for c in text if c.isprintable()).encode("utf-8"))
+        self.flush()
+
+def safe_run(args):
+    out = SafeOutput(sys.stdout.buffer)
+    with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
+        try:
+            while True:
+                chunk = proc.stdout.read1(4096)
+                if not chunk:
+                    break
+                out.write(chunk)
+                out.flush()
+            out.finish()
+            return proc.wait()
+        except BaseException:
+            if proc.poll() is None:
+                proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            raise
+
 def capture(args):
     # stdin and stderr stay attached to the terminal for SSH authentication.
     # Remote PTY output is read from stdout, with prompts forwarded immediately.
     with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
         try:
-            rows = consume(proc.stdout, sys.stdout.buffer)
+            output = SafeOutput(sys.stdout.buffer)
+            rows = consume(proc.stdout, output)
+            output.finish()
             code = proc.wait()
         except BaseException:
             if proc.poll() is None:

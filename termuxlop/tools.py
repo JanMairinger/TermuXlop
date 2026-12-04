@@ -1,16 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """User-owned profiles and explicit, bounded network operations."""
 import ipaddress
-import json
 import os
 import re
 import shlex
 import shutil
 import socket
 import subprocess
-import tempfile
 from pathlib import Path
-from .config import config_path
+from .config import config_path, private_read, private_write
 
 def label(value):
     if not isinstance(value, str) or not value.strip() or len(value) > 60 or not value.isprintable():
@@ -51,10 +49,25 @@ def ssh_profile(data):
 
 def ssh_args(data):
     data = ssh_profile(data)
-    args = ["ssh", "-p", str(data["port"]), "-l", data["user"]]
+    args = ["ssh", "-o", "StrictHostKeyChecking=ask", "-o", "ForwardAgent=no",
+            "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes",
+            "-o", "PermitLocalCommand=no", "-o", "ControlMaster=no",
+            "-o", "ControlPath=none", "-p", str(data["port"]), "-l", data["user"]]
     if data["key"]:
         args += ["-i", str(Path(data["key"]).expanduser().absolute())]
     return args + ["--", data["host"]]
+
+# Best-effort guard; never report matched values.
+SECRET_ARG = re.compile(r"(?i)(?:^|[\s;])(?:--?(?:password|passwd|passphrase|token|api[-_]?key|secret|client[-_]?secret|access[-_]?key|authorization)(?:[=\s]|$)|[A-Z0-9_]*(?:PASSWORD|PASSWD|PASSPHRASE|TOKEN|API_KEY|SECRET|ACCESS_KEY)[A-Z0-9_]*=)")
+SECRET_URL = re.compile(r"(?i)[a-z][a-z0-9+.-]*://[^/\s@]+:[^/\s@]+@")
+TOKEN_PREFIX = re.compile(r"(?:gh[pousr]_|github_pat_|sk-proj-|xox[baprs]-|AKIA)[A-Za-z0-9_-]{12,}")
+def reject_secret(command):
+    args = shlex.split(command)
+    if (SECRET_ARG.search(command) or SECRET_ARG.search(" ".join(args))
+            or SECRET_URL.search(command) or TOKEN_PREFIX.search(command)
+            or re.search(r"(?i)\b(?:bearer|basic)\s+[A-Za-z0-9+/_.=-]{8,}", command)
+            or any(Path(arg).name in ("sshpass","sshpass.exe") for arg in args)):
+        raise ValueError("Possible secret in saved command; use interactive authentication instead")
 
 def app_profile(data):
     command = data["command"]
@@ -75,8 +88,7 @@ def store_path(kind):
 def read_profiles(kind, path=None):
     path = path or store_path(kind)
     try:
-        with path.open(encoding="utf-8") as handle:
-            data = json.load(handle)
+        data = private_read(path)
     except FileNotFoundError:
         return []
     if not isinstance(data, list):
@@ -86,16 +98,10 @@ def read_profiles(kind, path=None):
 def write_profiles(kind, entries, path=None):
     path = path or store_path(kind)
     entries = [VALIDATORS[kind](entry) for entry in entries]
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".profiles-", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(entries, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        os.replace(tmp, path)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    if kind == "applications":
+        for entry in entries:
+            reject_secret(entry["command"])
+    private_write(path, entries)
 
 def run(args, timeout=None):
     if not shutil.which(args[0]):
