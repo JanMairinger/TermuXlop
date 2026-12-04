@@ -4,7 +4,7 @@
 
 An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](https://xlop.cz/).
 
-## v0.3.0 — development preview
+## v0.3.1 — development preview
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
@@ -45,7 +45,7 @@ python -m unittest discover -s tests -v
 
 Select menu 09, choose an existing SSH profile and select normal Docker access or sudo (interactive authentication). Docker must already be installed on the remote host. The remote SSH account must be authorized to use Docker; do not grant new permissions merely to use this toolkit. No local Docker installation, exposed Docker socket or new server agent is required.
 
-Start with the container list or version check. Start, stop and restart require the exact container name/ID and an explicit YES (English) or ANO (Czech). These operations can interrupt services. No container/image deletion, prune, arbitrary remote shell commands or automatic updates are included. Each operation uses an SSH connection; existing OpenSSH configuration and host-key verification apply. Compose listing requires the Compose plugin on the remote server. Logs may contain sensitive data; treat output accordingly.
+Start with the numbered, color-coded container list or version check. Start, stop and restart select the container by number, bind the operation to its full ID and require an explicit YES (English) or ANO (Czech). These operations can interrupt services. No container/image deletion, prune, arbitrary remote shell commands or automatic updates are included. Optional SSH connection reuse uses a private temporary OpenSSH control socket and a five-minute idle timeout. It is closed on leaving the Docker menu (best effort); an expired or unavailable socket may require fresh authentication. Existing SSH agent support and host-key verification apply. Sudo may still prompt separately for each operation; the app never stores passwords or changes sudo policy. Compose listing requires the Compose plugin on the remote server. Logs may contain sensitive data; treat output accordingly.
 
 ## Roadmap (not implemented yet)
 
