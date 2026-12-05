@@ -9,7 +9,7 @@ def tabs(lang):
     tr=menus.tr
     return [
         (tr(lang,"Dashboard","Přehled"), []),
-        (tr(lang,"Servers","Servery"), [("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů"))]),
+        (tr(lang,"Servers","Servery"), [("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů")),("11",tr(lang,"Secure Access / SSH keys","Secure Access / SSH klíče"))]),
         ("Docker", [("09",tr(lang,"Docker manager","Správce Dockeru"))]),
         (tr(lang,"Tools","Nástroje"), [("01",tr(lang,"Local system","Místní systém")),("03",tr(lang,"Network tools","Síťové nástroje")),("04",tr(lang,"Applications","Moje aplikace"))]),
         (tr(lang,"Setup","Nastavení"), [("05",tr(lang,"Profile","Profil")),("06",tr(lang,"Theme","Motiv")),("07",tr(lang,"Check updates","Kontrola aktualizací")),("08",tr(lang,"About","O aplikaci")),("00",tr(lang,"Exit","Konec"))]),

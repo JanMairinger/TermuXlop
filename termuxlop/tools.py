@@ -54,6 +54,8 @@ def ssh_args(data):
             "-o", "PermitLocalCommand=no", "-o", "ControlMaster=no",
             "-o", "ControlPath=none", "-p", str(data["port"]), "-l", data["user"]]
     if data["key"]:
+        from .secure_access import managed_options
+        args += managed_options(data["key"])
         args += ["-i", str(Path(data["key"]).expanduser().absolute())]
     return args + ["--", data["host"]]
 

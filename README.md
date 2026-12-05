@@ -41,6 +41,12 @@ python -m termuxlop --version
 python -m unittest discover -s tests -v
 ```
 
+## Secure Access (SSH keys)
+
+Open Servers → Secure Access (plain menu 11). First create a named Ed25519 key with a non-empty passphrase, then unlock it. Choose Install public key on server, select an existing SSH profile and confirm the exact destination. Verify the host fingerprint independently; the first deployment may need the existing account password. Only the public key is installed via OpenSSH ssh-copy-id. After a successful key-only login test, the profile is saved with the private key path. For a key already installed, use Assign already installed key. Repeat for other profiles as desired; a separate key per server is recommended.
+
+Keys live in the private Termux home directory under ~/.ssh/termuxlop (not in the repository or settings). A dedicated local OpenSSH agent keeps unlocked keys for at most eight hours per unlock or until normal app exit or explicit Lock all managed keys. Reopening the app requires unlocking again. An abrupt process kill may leave the agent alive until the key lifetime expires. Locking does not disconnect already authenticated SSH sessions or revoke authorized keys from servers. External agents are not modified. Managed profiles use direct SSH with standard known_hosts and ignore custom SSH config; use the existing manual identity-file option for aliases or jump hosts. SSH key authentication does not bypass sudo passwords. Never disable password login or modify server sudo policy merely to use this feature.
+
 ## Control Center
 
 The main UI has Dashboard, Servers, Docker, Tools and Setup tabs (left/right arrows, Enter). The Dashboard uses the user's saved SSH profiles, without hard-coded hosts. Press R to collect read-only Linux snapshots concurrently (up to four hosts); no SSH password prompts in this mode. Unknown host keys or encrypted keys without an agent may prevent collection. Enter opens a selected host's details and allows an explicit interactive SSH refresh. The status AUTH/SSH ERROR/TIMEOUT does not mean the host is offline. Metrics are in-memory snapshots, not continuous monitoring; missing measurements show N/A. No remote agent or sudo is required for these Linux metrics. CPU is sampled over one second, RAM uses MemAvailable, disk usage refers to the root filesystem, and load is the 1/5/15-minute average. Use the existing SSH agent or manually unlock a key for password-free batch monitoring. No passwords are saved. The numeric fallback has menu 10 for server monitoring.

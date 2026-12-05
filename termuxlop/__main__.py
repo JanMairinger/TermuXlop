@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios, control
+from . import __version__, menus, docker, bios, control, secure_access
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -134,6 +134,7 @@ def main():
             ("08", words["about"]),
             ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
             ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
+            ("11", menus.tr(lang, "Secure Access / SSH keys", "Secure Access / SSH klíče")),
             ("00", words["exit"]),
         )
         for number,title in options:
@@ -170,6 +171,9 @@ def main():
             print(words["future"])
         elif choice in ("9", "09"):
             docker.menu(lang, theme)
+            continue
+        elif choice == "11":
+            secure_access.menu(lang, theme)
             continue
         elif choice == "10":
             control.plain_monitor(data,cache)
