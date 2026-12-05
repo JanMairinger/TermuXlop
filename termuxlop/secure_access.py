@@ -85,6 +85,22 @@ def tty_env():
     return dict(os.environ, SSH_ASKPASS_REQUIRE="never")
 
 
+def publish_exclusive(source, destination):
+    """Copy a staged key to a new 0600 file, never replacing a destination."""
+    data = check_file(source).read_bytes()
+    # O_EXCL with O_CREAT also rejects dangling symlinks.
+    fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        destination.unlink()
+        raise
+
+
 def generate(name):
     path = key_path(name)
     root = prepare_root()
@@ -103,12 +119,14 @@ def generate(name):
         if not encrypted(staged):
             raise ValueError("A non-empty key passphrase is required; no key saved")
         check_file(public_path(staged))
-        # Hard-link publication refuses an existing destination, including symlinks.
-        os.link(staged, path, follow_symlinks=False)
+        # Exclusive creation works even on Android Python without os.link.
+        # Publish the public file first, then the encrypted private file.
+        # A failed second publication must not remove any pre-existing file.
+        publish_exclusive(public_path(staged), public_path(path))
         try:
-            os.link(public_path(staged), public_path(path), follow_symlinks=False)
+            publish_exclusive(staged, path)
         except BaseException:
-            path.unlink()
+            public_path(path).unlink()
             raise
     return path
 
