@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios, control, data_ui
+from . import __version__, menus, docker, bios, control, data_ui, key_agent, key_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -116,6 +116,10 @@ def main():
     if not sys.stdin.isatty():
         print("Interactive terminal required.", file=sys.stderr)
         return 2
+    with key_agent.Agent() as agent:
+        return interactive(data, agent)
+
+def interactive(data, agent):
     cache = {}
     navigation = {}
     while True:
@@ -137,6 +141,7 @@ def main():
             ("08", words["about"]),
             ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
             ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
+            ("11", menus.tr(lang, "SSH key manager", "Správce SSH klíčů")),
             ("00", words["exit"]),
         )
         for number,title in options:
@@ -175,6 +180,9 @@ def main():
             continue
         elif choice == "10":
             control.plain_monitor(data,cache)
+            continue
+        elif choice == "11":
+            key_menu.menu(agent,lang,theme)
             continue
         else:
             print(words["invalid"])
