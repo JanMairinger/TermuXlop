@@ -56,4 +56,4 @@ class DashboardTests(unittest.TestCase):
 
     def test_meter_colors(self):
         self.assertEqual([control.meter_color(x) for x in (None,0,79,80,89,90,100)],
-                         ["gray","green","green","amber","amber","red"])
+                         ["gray","green","green","amber","amber","red","red"])
