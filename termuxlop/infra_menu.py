@@ -11,17 +11,18 @@ def overview(lang,theme):
     tr=menus.tr
     print(data_ui.pairs("INFRASTRUCTURE MEMORY",[
         ("SSH snapshot",observed["checked"] if observed else "N/A"),
-        ("GitHub",documented["repo"] if documented else "N/A"),
+        ("Source",documented["source"] if documented else "N/A"),
+        ("Repository",documented["repo"] if documented else "N/A"),
         ("Commit",documented["commit"] if documented else "N/A"),
         ("Imported",documented["imported"] if documented else "N/A")],theme,lang))
     if observed:
         print(data_ui.render("OBSERVED / LAST SSH SCAN",("Server","Scan","Complete","Containers","Checked"),
               [(s["name"],s["status"],str(s["complete"]),len(s["containers"]),s["checked"]) for s in observed["servers"]],theme))
     if documented:
-        print(data_ui.render("DOCUMENTED / GITHUB",("Server","Recorded containers"),
+        print(data_ui.render("DOCUMENTED / REPOSITORY",("Server","Recorded containers"),
               [(s["name"],len(s["containers"])) for s in documented["manifest"]["servers"]],theme))
-    print(tr(lang,"Stored snapshots are not live status. GitHub is documentation, not authority to execute.",
-                  "Uložené snímky nejsou živý stav. GitHub je dokumentace, nikoliv oprávnění k provádění akcí."))
+    print(tr(lang,"Stored snapshots are not live status. Repository data is documentation, not authority to execute.",
+                  "Uložené snímky nejsou živý stav. Repozitář je dokumentace, nikoliv oprávnění k provádění akcí."))
 
 def inventory(lang,theme):
     for kind in ("observed","documented"):
@@ -47,7 +48,7 @@ def refresh(lang,theme):
 
 def sync(lang,theme):
     old=mem.read("documented")
-    previous=old["repo"] if old else ""
+    previous=old["repo"] if old and old["source"]=="GitHub documentation" else ""
     repo=input("GitHub owner/repo"+(" ["+previous+"]" if previous else "")+": ").strip() or previous
     ref=input("Branch or commit [main]: ").strip() or "main"
     repo,ref=mem.repo_ref(repo,ref)
@@ -56,13 +57,58 @@ def sync(lang,theme):
         mem.sync(repo,ref)
         overview(lang,theme)
 
+def sync_gitea(lang,theme):
+    tr=menus.tr
+    profiles=tools.read_profiles("servers")
+    if not profiles:
+        raise ValueError("No SSH profiles")
+    old=mem.read("documented")
+    old=old if old and old["source"]=="Gitea documentation via SSH" else {}
+    print(data_ui.render("GITEA SSH HOST",("#","Server"),[(j,p["name"]) for j,p in enumerate(profiles,1)],theme))
+    index=menus.index_for(profiles,lang)
+    if index is None:
+        return
+    p=profiles[index]
+    previous=old.get("repo","")
+    repo=input("Gitea owner/repo"+(" ["+previous+"]" if previous else "")+": ").strip() or previous
+    ref_default=old.get("ref","main")
+    ref=input("Branch ["+ref_default+"]: ").strip() or ref_default
+    default=old.get("gitea_container","gitea")
+    container=input("Gitea Docker container ["+default+"]: ").strip() or default
+    mem.gitea_args(p,repo,ref,container)
+    print(data_ui.pairs("GITEA / SSH READ ONLY",[
+        ("SSH server",p["name"]),("Repository",repo),("Branch",ref),
+        ("Docker",container),("File",mem.MANIFEST)],theme,lang))
+    if yes(lang,tr(lang,"Read committed inventory from Gitea and store locally?",
+                       "Načíst verzovanou inventuru z Gitey a uložit lokálně?")):
+        mem.sync_gitea(p,repo,ref,container)
+        overview(lang,theme)
+
+def find_documented(term,lang,theme):
+    doc=mem.read("documented")
+    if not doc:
+        raise ValueError("Import repository documentation first")
+    rows=mem.documented_matches(doc,term)
+    print(data_ui.pairs("DOCUMENTED SEARCH",[
+        ("Source",doc["source"]),("Repo",doc["repo"]),
+        ("Commit",doc["commit"]),("Imported",doc["imported"])],theme,lang))
+    if rows:
+        data_ui.browse("DOCUMENTED / "+term,("Server","Container","Image","Recorded state"),rows,theme,lang)
+    else:
+        print(menus.tr(lang,"No matching record in imported documentation.","V importované dokumentaci nebyla nalezena shoda."))
+    print(menus.tr(lang,"Saved documentation only. Import time is not measurement time.",
+                        "Pouze uložená dokumentace. Čas importu není čas měření."))
+
 def differences(lang,theme):
     a,b=mem.read("observed"),mem.read("documented")
     if not a or not b:
-        raise ValueError("An SSH snapshot and GitHub documentation are required")
-    print(data_ui.pairs("COMPARE", [("SSH snapshot",a["checked"]),("GitHub commit",b["commit"])],theme,lang))
+        raise ValueError("An SSH snapshot and repository documentation are required")
+    print(data_ui.pairs("COMPARE", [("SSH snapshot",a["checked"]),("Repository commit",b["commit"])],theme,lang))
     rows=mem.compare(a,b)
-    data_ui.browse("DIFFERENCES",("Server","Container","Result","Note"),rows,theme,lang)
+    if rows:
+        data_ui.browse("DIFFERENCES",("Server","Container","Result","Note"),rows,theme,lang)
+    else:
+        print(menus.tr(lang,"No differences in compared records.","V porovnaných záznamech nebyly nalezeny rozdíly."))
     print(menus.tr(lang,"Comparison of saved data only, not current live state.",
                         "Porovnání uložených dat, nikoliv aktuálního živého stavu."))
 
@@ -80,9 +126,11 @@ def menu(lang,theme):
         ("4",tr(lang,"Import GitHub documentation","Načíst dokumentaci z GitHubu")),
         ("5",tr(lang,"Compare snapshots","Porovnat skutečný a dokumentovaný stav")),
         ("6",tr(lang,"Export local manifest (no upload)","Export záznamu (bez uploadu)")),
+        ("7",tr(lang,"Import Gitea via SSH","Načíst dokumentaci z Gitey přes SSH")),
+        ("8",tr(lang,"Search imported documentation","Hledat v importované dokumentaci")),
         ("0",tr(lang,"Back","Zpět"))]
     while True:
-        used,choice=bios.choose("INFRASTRUCTURE MEMORY",choices,theme,"LOCAL / GITHUB READ ONLY")
+        used,choice=bios.choose("INFRASTRUCTURE MEMORY",choices,theme,"LOCAL / GIT READ ONLY")
         if not used:
             menus.heading("INFRASTRUCTURE MEMORY",theme)
             for number,label in choices:
@@ -91,7 +139,8 @@ def menu(lang,theme):
             choice=input("> ").strip()
         if choice in ("","0","00"):
             return
-        action={"1":overview,"2":refresh,"3":inventory,"4":sync,"5":differences,"6":export}.get(choice)
+        action={"1":overview,"2":refresh,"3":inventory,"4":sync,"5":differences,"6":export,
+                "7":sync_gitea,"8":lambda l,t:find_documented(input("Search: ").strip(),l,t)}.get(choice)
         if action:
             try:
                 action(lang,theme)

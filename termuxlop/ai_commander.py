@@ -257,7 +257,18 @@ def run(runtime,lang,theme,cache,state):
             if q in ("/infra sync","nacti infrastrukturu z githubu"):
                 infra_menu.sync(lang,theme)
                 continue
-            if q in ("/infra diff","porovnej infrastrukturu s githubem"):
+            if q in ("/infra gitea","nacti infrastrukturu z gitey"):
+                infra_menu.sync_gitea(lang,theme)
+                continue
+            if q.startswith("/infra find "):
+                infra_menu.find_documented(question[12:].strip(),lang,theme)
+                continue
+            if q.startswith("podle dokumentace "):
+                term=ai_router.service_term(q[len("podle dokumentace "):])
+                if term is not None:
+                    infra_menu.find_documented(term,lang,theme)
+                    continue
+            if q in ("/infra diff","porovnej infrastrukturu s githubem","porovnej infrastrukturu s giteou","porovnej infrastrukturu s dokumentaci"):
                 infra_menu.differences(lang,theme)
                 continue
             if question.startswith("/chat "):

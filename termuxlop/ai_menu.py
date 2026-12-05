@@ -97,7 +97,7 @@ def menu(lang,theme,cache=None,state=None):
              ("4",tr(lang,"Direct API profiles / VPN / HTTPS","Přímá API připojení / VPN / HTTPS")),
              ("5",tr(lang,"Local AI Runtime / Commander","Místní AI Runtime / Commander")),
              ("6",tr(lang,"Quick AI chat","Rychlý AI chat")),
-             ("7",tr(lang,"Infrastructure memory / GitHub","Paměť infrastruktury / GitHub")),
+             ("7",tr(lang,"Infrastructure memory / Git","Paměť infrastruktury / Git")),
              ("0",tr(lang,"Back","Zpět"))]
     while True:
         used,choice=bios.choose("AI MODEL MANAGER",choices,theme,

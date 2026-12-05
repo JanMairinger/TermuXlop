@@ -4,9 +4,10 @@ import base64
 import concurrent.futures
 import json
 import re
+import shlex
 from datetime import datetime, timezone
 from pathlib import Path
-from . import ai_diagnostics, config, tools
+from . import ai_diagnostics, ai_discovery, config, tools
 
 MAX_BYTES=128*1024
 MAX_HOSTS=50
@@ -121,6 +122,55 @@ def sync(repo,ref="main",store=None):
     config.private_write(store or path("documented"),result)
     return result
 
+# Fixed server-side script: read one blob at an immutable commit.
+GITEA_READ_SCRIPT = '''set -eu
+repo="/data/git/repositories/$1.git"
+ref="refs/heads/$2"
+sha=$(git --git-dir="$repo" rev-parse --verify "$ref^{commit}")
+size=$(git --git-dir="$repo" cat-file -s "$sha:infrastructure.json")
+case "$size" in ''|*[!0-9]*) exit 1;; esac
+[ "$size" -le 131072 ]
+printf '%s\n' "$sha"
+git --git-dir="$repo" cat-file blob "$sha:infrastructure.json"
+'''
+
+def gitea_args(profile,repo,ref,container_name="gitea"):
+    repo,ref=repo_ref(repo,ref)
+    container_name=label(container_name,r"[A-Za-z0-9][A-Za-z0-9_.-]*",80)
+    if repo.split("/")[1].startswith("."):
+        raise ValueError("Invalid repository name")
+    base=tools.ssh_args(profile)
+    options=["-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
+             "-o","ConnectTimeout=5","-o","ConnectionAttempts=1"]
+    remote=["docker","exec","-u","git",container_name,"sh","-c",
+            GITEA_READ_SCRIPT,"termuxlop",repo,ref]
+    return base[:1]+options+base[1:]+[shlex.join(remote)]
+
+def sync_gitea(profile,repo,ref="main",container_name="gitea",store=None):
+    argv=gitea_args(profile,repo,ref,container_name)
+    status,raw=ai_diagnostics.capture(argv)
+    if status!="OK":
+        raise ValueError("Gitea SSH read failed: "+status+"; check SSH agent, Docker access, repo and branch")
+    sha,sep,body=raw.partition("\n")
+    if not sep or not re.fullmatch(r"[a-f0-9]{40}",sha):
+        raise ValueError("Invalid Gitea commit response")
+    if len(body.encode("utf-8"))>MAX_BYTES:
+        raise ValueError("Manifest exceeds size limit")
+    doc=validate_manifest(json.loads(body))
+    result={"source":"Gitea documentation via SSH","repo":repo,"commit":sha,
+            "imported":now(),"manifest":doc,"ssh_server":host(profile["name"]),
+            "ref":ref,"gitea_container":container_name}
+    config.private_write(store or path("documented"),result)
+    return result
+
+def documented_matches(documented,term):
+    if not ai_discovery.variants(term):
+        raise ValueError("Missing service name")
+    manifest=validate_manifest(documented["manifest"])
+    return [(s["name"],r["name"],r["image"],r["state"])
+            for s in manifest["servers"] for r in s["containers"]
+            if ai_discovery.match(term,(r["name"],r["image"]))]
+
 def read(kind):
     try:
         return config.private_read(path(kind))
@@ -148,7 +198,7 @@ def compare(observed,documented):
             rows.append((name,"-","UNVERIFIED","SSH scan missing or incomplete"))
             continue
         if b is None:
-            rows.append((name,"-","UNDOCUMENTED SERVER","No matching GitHub server label"))
+            rows.append((name,"-","UNDOCUMENTED SERVER","No matching documented server label"))
             continue
         live={r["name"]:r for r in a["containers"]}
         docs={r["name"]:r for r in b["containers"]}
@@ -156,7 +206,7 @@ def compare(observed,documented):
             if n not in live:
                 rows.append((name,n,"NOT OBSERVED","Missing in last complete SSH scan"))
             elif n not in docs:
-                rows.append((name,n,"UNDOCUMENTED","Not in GitHub record"))
+                rows.append((name,n,"UNDOCUMENTED","Not in documentation"))
             elif live[n]["image"]!=docs[n]["image"] or live[n]["state"]!=docs[n]["state"]:
                 rows.append((name,n,"DIFFERS","Image or recorded state differs"))
     return rows
