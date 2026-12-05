@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Unified navigation and in-memory server snapshots."""
 import time
-from . import bios, menus, tools, monitor, __version__, data_ui
+from . import bios, menus, tools, monitor, __version__, data_ui, dashboard_extra
 from .docker_ui import fit, panel, clear
 
 def tabs(lang):
@@ -70,7 +70,7 @@ def draw_meter_card(win, y, x, width, profile, data, selected, p, c):
         bios.put(win,y+i+1,x+width-1,"│",edge)
     bios.put(win,y+4,x,"└"+"─"*inner+"┘",edge)
 
-def draw_dashboard(win, lang, profiles, cache, selected, p, c):
+def draw_dashboard(win, lang, profiles, cache, selected, p, c, state=None):
     h,w=win.getmaxyx()
     width=w-2
     tr=menus.tr
@@ -108,6 +108,8 @@ def draw_dashboard(win, lang, profiles, cache, selected, p, c):
         checked_at=time.strftime("%H:%M:%S",time.localtime(data["checked"])) if data.get("checked") else "N/A"
         note=tr(lang,"Snapshot (R to refresh)","Snímek (R obnoví)")
         bios.put(win,footer_y,1,fit(f"{note} | {profiles[selected]['name']} | {checked_at}",width),p.get("main",0))
+        if state is not None:
+            dashboard_extra.draw(win,footer_y+2,lang,profiles[first:end],cache,state,p,c)
     return visible
 
 def screen(win,lang,theme,username,profiles,cache,state):
@@ -129,7 +131,7 @@ def screen(win,lang,theme,username,profiles,cache,state):
         if tab==0:
             selected=max(0,min(selected,len(profiles)-1))
             state["dashboard_selected"]=selected
-            visible=draw_dashboard(win,lang,profiles,cache,selected,p,c)
+            visible=draw_dashboard(win,lang,profiles,cache,selected,p,c,state)
             bios.bar(win,h-2,menus.tr(lang," R Refresh | Enter Detail | PgUp/PgDn"," R Obnovit | Enter Detail | PgUp/PgDn"),p,c)
         else:
             bios.put(win,2,1,username,p.get("normal",0))
@@ -171,18 +173,21 @@ def get_profiles(lang):
         menus.pause(lang)
         return []
 
-def show_detail(profile,cache,lang,theme):
+def show_detail(profile,cache,lang,theme,state=None):
     key=monitor.identity(profile)
     clear()
-    print(panel([" SERVER MONITOR"," "+profile["name"]," "+profile["host"]],theme))
-    print(data_ui.pairs("SERVER DETAIL", data_ui.text_pairs(monitor.detail_lines(profile,cache.get(key))), theme, lang))
+    title=menus.tr(lang,"SERVER DETAIL","DETAIL SERVERU")+" | "+profile["name"]+" | "+profile["host"]
+    print(data_ui.pairs(title, monitor.detail_rows(profile,cache.get(key),lang), theme, lang))
     question=menus.tr(lang,"Refresh with interactive SSH? [Y/n]: ","Obnovit přes interaktivní SSH? [A/n]: ")
     if input(question).strip().lower() in ("","y","yes","a","ano"):
         cache[key]=monitor.probe(profile,interactive=True)
-        print(data_ui.pairs("SERVER DETAIL", data_ui.text_pairs(monitor.detail_lines(profile,cache[key])), theme, lang))
+        if state is not None:
+            dashboard_extra.record(state,[profile],cache)
+        clear()
+        print(data_ui.pairs(title, monitor.detail_rows(profile,cache[key],lang), theme, lang))
     menus.pause(lang)
 
-def choose(data,cache,state):
+def choose(data,cache,state,agent=None):
     lang,theme=data["language"],data["theme"]
     profiles=get_profiles(lang)
     # Drop old snapshots if a connection profile was changed or removed.
@@ -190,6 +195,7 @@ def choose(data,cache,state):
     for key in list(cache):
         if key not in valid:
             del cache[key]
+    dashboard_extra.key_snapshot(state,agent,profiles)
     while True:
         used,result=bios.run(screen,lang,theme,data["name"],profiles,cache,state)
         if not used:
@@ -201,10 +207,13 @@ def choose(data,cache,state):
             clear()
             print(menus.tr(lang,"Checking SSH profiles (no password prompts)...","Kontroluji SSH profily (bez dotazů na heslo)..."),flush=True)
             cache.update(monitor.refresh_all(profiles))
+            dashboard_extra.record(state,profiles,cache)
+            dashboard_extra.key_snapshot(state,agent,profiles)
         elif action=="detail":
-            show_detail(value,cache,lang,theme)
+            show_detail(value,cache,lang,theme,state)
+            dashboard_extra.key_snapshot(state,agent,profiles)
 
-def plain_monitor(data,cache):
+def plain_monitor(data,cache,state=None):
     lang,theme=data["language"],data["theme"]
     profiles=get_profiles(lang)
     if not profiles:
@@ -224,5 +233,7 @@ def plain_monitor(data,cache):
             return
         if value=="r":
             cache.update(monitor.refresh_all(profiles))
+            if state is not None:
+                dashboard_extra.record(state,profiles,cache)
         elif value.isascii() and value.isdigit() and len(value)<=9 and 1<=int(value)<=len(profiles):
-            show_detail(profiles[int(value)-1],cache,lang,theme)
+            show_detail(profiles[int(value)-1],cache,lang,theme,state)

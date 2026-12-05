@@ -147,7 +147,7 @@ def interactive(data, agent):
         for number,title in options:
             menus.option(number,title,theme)
         menus.finish(theme)
-        used,choice=control.choose(data,cache,navigation)
+        used,choice=control.choose(data,cache,navigation,agent)
         if not used:
             choice=input(f'\n{words["select"]}: ').strip()
         if choice in ("0", "00"):
@@ -179,7 +179,7 @@ def interactive(data, agent):
             docker.menu(lang, theme)
             continue
         elif choice == "10":
-            control.plain_monitor(data,cache)
+            control.plain_monitor(data,cache,navigation)
             continue
         elif choice == "11":
             key_menu.menu(agent,lang,theme)

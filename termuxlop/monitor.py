@@ -145,3 +145,29 @@ def detail_lines(profile,data):
             lines.append("  "+gib(data.get(key+"_used"))+" / "+gib(data.get(key+"_total")))
     lines.append("Root available: "+gib(data.get("disk_free")))
     return lines
+
+
+def detail_rows(profile,data,lang="en"):
+    """Labeled capacities and translated fields."""
+    def t(en,cz):
+        return cz if lang=="cs" else en
+    rows=[(t("Address","Adresa"),profile["host"])]
+    if not data:
+        return rows+[(t("Status","Stav"),t("Not measured","Neměřeno"))]
+    rows.extend([("SSH",data.get("state")), (t("Checked","Kontrola"),
+        time.strftime("%Y-%m-%d %H:%M:%S",time.localtime(data["checked"])) if data.get("checked") is not None else "N/A")])
+    if data.get("state")!="ONLINE":
+        return rows+[(t("Diagnostic","Diagnostika"),data.get("error")),
+                     (t("Note","Poznámka"),t("SSH failure does not prove host is offline.","Chyba SSH neznamená, že je server vypnutý."))]
+    for key,en,cz in (("host","Hostname","Název hostitele"),("os","OS","Operační systém"),
+                      ("kernel","Kernel","Jádro"),("arch","Architecture","Architektura"),
+                      ("cores","Logical CPUs","Logické procesory")):
+        rows.append((t(en,cz),data.get(key)))
+    rows.extend([(t("Uptime","Doba běhu"),duration(data.get("uptime"))),("Load 1/5/15",data.get("load"))])
+    for key,label in (("cpu","CPU"),("memory","RAM"),("swap","SWAP"),("disk","ROOT /")):
+        v=data.get(key+"_pct")
+        rows.append((label,"["+meter(v)+"] "+pct(v)))
+        if key!="cpu":
+            rows.append((label+" "+t("used / total","využito / celkem"),gib(data.get(key+"_used"))+" / "+gib(data.get(key+"_total"))))
+    rows.append((t("Root available","Volno na /"),gib(data.get("disk_free"))))
+    return rows
