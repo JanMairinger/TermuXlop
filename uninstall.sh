@@ -11,8 +11,8 @@ if [ -e "$launcher" ] || [ -L "$launcher" ]; then
     rm -- "$launcher"
 fi
 app="$HOME/.local/share/termuxlop/termuxlop"
-for file in __init__.py __main__.py banner.py config.py tools.py menus.py docker.py docker_list.py ssh_session.py docker_ui.py bios.py monitor.py control.py; do
+for file in __init__.py __main__.py banner.py config.py tools.py menus.py docker.py docker_list.py ssh_session.py docker_ui.py bios.py monitor.py control.py secure_access.py; do
     rm -f -- "$app/$file"
 done
 rm -f -- "$HOME/.local/share/termuxlop/REVISION"
-echo "Launcher and program removed. User settings retained."
+echo "Launcher and program removed. User settings and SSH keys retained."
