@@ -61,7 +61,7 @@ Advanced terminal customization; AI connections; VPN integration and plugin syst
 
 ## Structured results preview
 
-Docker stats, images, Compose projects, disk usage, version, host information, networks, volumes and container inspection use width-aware tables with local pagination. On narrow terminals, labeled fields stack and long values wrap. Server monitoring, saved profiles, local system information and the About screen share the same visual style. Logs and interactive SSH remain streaming terminal output; confirmations and authentication are unchanged. No new remote dependencies.
+Docker stats, images, Compose projects, disk usage, version, host information, networks, volumes and container inspection use width-aware tables with local pagination. On narrow terminals, labeled fields stack and long values wrap. Server monitoring, saved profiles, local system information, network diagnostics, update checks and the About screen share the same visual style. Logs and interactive SSH remain streaming terminal output; confirmations and authentication are unchanged. No new remote dependencies.
 
 ## Privacy and security
 

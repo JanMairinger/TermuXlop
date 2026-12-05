@@ -35,9 +35,8 @@ class DataUITests(unittest.TestCase):
         with patch("termuxlop.docker.docker_list.capture",return_value=['{"Name":"web"}']) as capture, patch("termuxlop.data_ui.browse"):
             docker.show_result(PROFILE,"stats","en","matrix",sudo=True)
             cmd=shlex.split(capture.call_args.args[0][-1])
-            self.assertEqual(cmd[:2],["sh","-c"])
-            self.assertEqual(cmd[4:8],["sudo","--","docker","stats"])
-            self.assertIn("{{json .}}",cmd)
+            self.assertEqual(cmd[:4],["sudo","--","docker","stats"])
+            self.assertIn("TXLP:{{json .}}",cmd)
     def test_mutation_not_wrapped(self):
         with patch("termuxlop.docker.execute",return_value=0) as execute:
             docker.show_result(PROFILE,"restart","en","matrix","a"*64,confirmed=True)
@@ -45,3 +44,24 @@ class DataUITests(unittest.TestCase):
     def test_invalid_result(self):
         with self.assertRaises(ValueError):
             docker_views.view("images",["not json"],"en")
+
+    def test_compose_wrapper(self):
+        with patch("termuxlop.docker.docker_list.capture",return_value=['[]']) as capture, patch("termuxlop.data_ui.browse"):
+            docker.show_result(PROFILE,"compose","en","matrix",sudo=True)
+            cmd=shlex.split(capture.call_args.args[0][-1])
+            self.assertEqual(cmd[:2],["sh","-c"])
+            self.assertEqual(cmd[4:8],["sudo","--","docker","compose"])
+            self.assertEqual(cmd[-2:],["--format","json"])
+
+    def test_network_results(self):
+        from termuxlop.network_views import network_rows
+        rows=network_rows("1","example.org",None,0,
+                          ["4 packets transmitted, 4 received, 0% packet loss, time 3000ms",
+                           "rtt min/avg/max/mdev = 1.0/2.0/3.0/0.4 ms"],"cs")
+        self.assertIn(("Ztráta paketů","0%"),rows)
+        self.assertIn(("RTT avg","2.0 ms"),rows)
+        rows=network_rows("2","example.org",None,0,["192.0.2.1","2001:db8::1"],"en")
+        self.assertIn(("IPv6","2001:db8::1"),rows)
+        rows=network_rows("4",None,None,1,["Permission denied"],"en")
+        self.assertIn(("Result","ERROR"),rows)
+        self.assertIn(("Diagnostic","Permission denied"),rows)

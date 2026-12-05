@@ -165,7 +165,7 @@ def main():
             data = choose_theme(data)
             continue
         elif choice in ("7", "07"):
-            menus.updates(lang)
+            menus.updates(lang,theme)
         elif choice in ("8", "08"):
             print(data_ui.pairs("TERMUXLOP", [("Version",__version__),("License","GPL-3.0-only"),
                 ("GitHub","https://github.com/JanMairinger/TermuXlop"),("Config",config_path()),

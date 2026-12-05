@@ -75,7 +75,10 @@ def show_result(profile, action, lang, theme, container=None, sudo=False, confir
     original = shlex.split(args[-1])
     prefix = 3 if sudo else 1
     remote = original[:prefix] + docker_views.parts(action, original[prefix:])
-    args[-1] = shlex.join(["sh", "-c", docker_views.WRAP, "termuxlop"] + remote)
+    if action in docker_views.VIEWS and action != "compose":
+        args[-1] = shlex.join(remote)
+    else:
+        args[-1] = shlex.join(["sh", "-c", docker_views.WRAP, "termuxlop"] + remote)
     lines = docker_list.capture(args, parser=docker_views.parse_line)
     title, headers, rows = docker_views.view(action, lines, lang)
     data_ui.browse(title, headers, rows, theme, lang)

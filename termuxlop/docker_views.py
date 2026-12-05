@@ -47,9 +47,9 @@ def parts(action, original):
     elif action in VIEWS:
         if action in ("stats","container_stats"):
             i = cmd.index("--format")
-            cmd[i+1] = "{{json .}}"
+            cmd[i+1] = "TXLP:{{json .}}"
         else:
-            cmd += ["--format","{{json .}}"]
+            cmd += ["--format","TXLP:{{json .}}"]
     return cmd
 
 def parse_line(raw):

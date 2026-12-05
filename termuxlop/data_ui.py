@@ -40,7 +40,8 @@ def render(title, headers, rows, theme, width=None):
         return WHITE
     n = len(headers)
     available = width - n - 1
-    if available < 12*n:
+    minimum = [min(12,max(3,len(value_text(h)))) for h in headers]
+    if available < sum(minimum):
         # Compact cards preserve fields which would otherwise be clipped.
         for idx, row in enumerate(rows):
             if idx:
@@ -52,10 +53,10 @@ def render(title, headers, rows, theme, width=None):
                     out.append(color(part, paint(value_text(value))))
         return "\n".join(out)
     # Share space fairly, then give spare width to columns with longer values.
-    desired = [max(12, min(80, max(len(value_text(v)) for v in
+    desired = [max(minimum[i], min(80, max(len(value_text(v)) for v in
                    [headers[i]]+[r[i] for r in rows]))) for i in range(n)]
-    widths = [12]*n
-    for _ in range(available-12*n):
+    widths = list(minimum)
+    for _ in range(available-sum(minimum)):
         i = max(range(n), key=lambda k: (desired[k]-widths[k], -widths[k]))
         widths[i] += 1
     def rule(left, cross, right):

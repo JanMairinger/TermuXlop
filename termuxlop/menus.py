@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import shlex
-from . import tools, data_ui
+from . import tools, data_ui, network_views
 from .banner import color
 from .config import THEMES
 
@@ -121,39 +121,48 @@ def network(lang, theme):
         if choice in ("0", "00", ""):
             return
         try:
+            target=number=None
             if choice == "4":
-                code = tools.local_network()
+                code,lines = tools.local_network(runner=tools.capture_read)
             elif choice in ("1", "2", "3"):
                 target = field(lang, "Host / IP", "Host / IP")
                 if choice == "1":
-                    code = tools.ping(target)
+                    code,lines = tools.ping(target,runner=tools.capture_read)
                 elif choice == "2":
-                    code = tools.resolve(target)
+                    code,lines = tools.resolve(target,runner=tools.capture_read)
                 else:
                     number = field(lang, "TCP port", "TCP port")
-                    code = tools.tcp_check(target, number)
-                    if code == 0:
-                        print(tr(lang, "TCP connection successful", "TCP spojení úspěšné"))
+                    code,lines = tools.tcp_check(target,number,runner=tools.capture_read)
             else:
                 continue
-            print(f"Exit code: {code}")
+            rows=network_views.network_rows(choice,target,number,code,lines,lang)
+            data_ui.browse(tr(lang,"NETWORK RESULT","SÍŤOVÝ VÝSLEDEK"),
+                           (tr(lang,"Field","Položka"),tr(lang,"Value","Hodnota")),rows,theme,lang)
         except (ValueError, OSError) as exc:
             print(tr(lang, "Error: ", "Chyba: ") + str(exc))
         pause(lang)
 
-def updates(lang):
+def updates(lang, theme="ice-blue"):
     from pathlib import Path
     from . import __version__
-    print(f"Installed version: {__version__}")
+    rows=[(tr(lang,"Installed version","Instalovaná verze"),__version__)]
     revision = Path(__file__).resolve().parent.parent / "REVISION"
     try:
-        print("Installed commit: " + revision.read_text(encoding="ascii").strip())
+        installed=revision.read_text(encoding="ascii").strip()
     except OSError:
-        print(tr(lang, "Installed commit unknown", "Commit instalace neznámý"))
-    print(tr(lang, "Remote main commit:", "Vzdálený commit main:"))
+        installed=None
+    rows.append((tr(lang,"Installed commit","Instalovaný commit"),installed))
     try:
-        print(f"Exit code: {tools.update_info()}")
+        code,lines=tools.update_info(runner=tools.capture_read)
+        remote=next((line.split()[0] for line in lines if line.endswith("refs/heads/main") and line.split()),None)
+        rows.append((tr(lang,"Remote main commit","Vzdálený commit main"),remote))
+        rows.append((tr(lang,"Result","Výsledek"),"OK" if code==0 and remote else "ERROR"))
+        if installed and remote and code==0:
+            rows.append((tr(lang,"Comparison","Porovnání"),tr(lang,"Current revision","Shodná revize") if installed==remote else tr(lang,"Different revision","Odlišná revize")))
+        if code:
+            rows.extend((tr(lang,"Diagnostic","Diagnostika"),line) for line in lines)
     except (ValueError, OSError) as exc:
-        print(str(exc))
-    print(tr(lang, "Compare commits; update manually from your checkout.",
+        rows.append((tr(lang,"Error","Chyba"),str(exc)))
+    print(data_ui.pairs(tr(lang,"UPDATE CHECK","KONTROLA AKTUALIZACÍ"),rows,theme,lang))
+    print(tr(lang,"Compare commits; update manually from your checkout.",
              "Porovnej commity; aktualizaci spusť ručně ze svého klonu."))

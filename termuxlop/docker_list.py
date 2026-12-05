@@ -53,9 +53,9 @@ def consume(stream, output, parser=parse_row):
             elif mode == "row":
                 if b == 10:
                     try:
-                        rows.append(parser(bytes(pending).rstrip(b"\r")))
-                        if len(rows) > 10000:
+                        if len(rows) >= 10000:
                             raise ValueError("Too many result rows")
+                        rows.append(parser(bytes(pending).rstrip(b"\r")))
                     except (ValueError, TypeError) as exc:
                         error = exc
                     pending.clear()
