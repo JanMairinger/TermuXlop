@@ -80,3 +80,8 @@ TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spu�
 ## License
 
 GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
+
+
+## AI model manager (0.6.0rc5)
+
+AI tab (numeric menu 12) inventories GGUF files and local llama.cpp/Ollama executables, queries running local model APIs, and queries model APIs bound to remote localhost using an existing SSH profile and an explicitly chosen port. Ollama uses GET /api/tags; llama.cpp and compatible APIs use GET /v1/models. SSH uses known-host verification and batch authentication without forwarding. Direct endpoint profiles can be stored locally in a private ai_endpoints.json file (no credentials); HTTP is restricted to localhost/private IP literals, public URLs require HTTPS. Direct checks require curl on the client; SSH checks require curl on the remote host. Requests do not follow redirects, use proxies, run inference, or upload data. No automatic port scanning, model downloading, starting or configuration changes. API key authentication is not supported in this preview. A model listed by an API is not necessarily loaded or ready for inference. Local GGUF scanning is bounded, skips directory symlinks, and checks file headers only. Select an explicit model directory if default home scan is incomplete. Shared storage is not scanned by default.

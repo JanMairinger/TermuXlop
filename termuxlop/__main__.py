@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios, control, data_ui, key_agent, key_menu
+from . import __version__, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -142,6 +142,7 @@ def interactive(data, agent):
             ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
             ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
             ("11", menus.tr(lang, "SSH key manager", "Správce SSH klíčů")),
+            ("12", menus.tr(lang, "AI model manager", "Správce AI modelů")),
             ("00", words["exit"]),
         )
         for number,title in options:
@@ -183,6 +184,9 @@ def interactive(data, agent):
             continue
         elif choice == "11":
             key_menu.menu(agent,lang,theme)
+            continue
+        elif choice == "12":
+            ai_menu.menu(lang,theme)
             continue
         else:
             print(words["invalid"])
