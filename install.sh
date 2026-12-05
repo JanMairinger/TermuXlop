@@ -13,7 +13,7 @@ if [ -e "$launcher" ] || [ -L "$launcher" ]; then
     fi
 fi
 mkdir -p "$app/termuxlop"
-for file in __init__.py __main__.py banner.py config.py tools.py menus.py docker.py docker_list.py ssh_session.py docker_ui.py bios.py monitor.py control.py; do
+for file in __init__.py __main__.py banner.py config.py tools.py menus.py docker.py docker_list.py ssh_session.py docker_ui.py bios.py monitor.py control.py secure_access.py; do
     install -m 644 "$src/termuxlop/$file" "$app/termuxlop/$file"
 done
 if command -v git >/dev/null && git -C "$src" rev-parse HEAD > "$app/REVISION.tmp" 2>/dev/null; then
