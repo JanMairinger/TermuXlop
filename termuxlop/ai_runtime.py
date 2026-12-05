@@ -67,7 +67,7 @@ class Runtime:
     def request(self,path,payload=None,timeout=90,auth=True):
         if not self.running:
             raise ValueError("Local AI engine is not running")
-        if path not in ("/v1/models","/v1/chat/completions"):
+        if path not in ("/health","/v1/models","/v1/chat/completions"):
             raise ValueError("Unsupported local API path")
         conn=http.client.HTTPConnection("127.0.0.1",self.port,timeout=timeout)
         headers={"Content-Type":"application/json"}
@@ -120,10 +120,12 @@ class Runtime:
             while self.running and time.monotonic()<deadline:
                 try:
                     doc=self.request("/v1/models",timeout=1)
-                    if any(isinstance(row,dict) and row.get("id")==ALIAS for row in doc.get("data",[])):
-                        # Fail closed if server does not actually require the key.
+                    if (any(isinstance(row,dict) and row.get("id")==ALIAS for row in doc.get("data",[]))
+                            and self.request("/health",timeout=1).get("status")=="ok"):
+                        # Model listing is public in llama.cpp. Verify the protected
+                        # inference endpoint with an empty unauthenticated request.
                         try:
-                            self.request("/v1/models",timeout=1,auth=False)
+                            self.request("/v1/chat/completions",{},timeout=1,auth=False)
                         except ValueError as exc:
                             if str(exc) not in ("Local API HTTP 401","Local API HTTP 403"):
                                 raise

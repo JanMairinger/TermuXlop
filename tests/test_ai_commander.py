@@ -70,3 +70,30 @@ class CommanderTests(unittest.TestCase):
         proc.terminate.assert_called_once()
         proc.wait.assert_called_once_with(timeout=3)
         self.assertIsNone(runtime.process)
+
+    def test_start_auth_checks_inference_not_public_models(self):
+        with tempfile.TemporaryDirectory() as root:
+            model=Path(root)/"gemma.gguf"
+            model.write_bytes(b"GGUFxxx")
+            runtime=rt.Runtime()
+            proc=Mock()
+            proc.poll.return_value=None
+            calls=[]
+            def request(path,payload=None,timeout=90,auth=True):
+                calls.append((path,auth))
+                if path=="/v1/models":
+                    return {"data":[{"id":rt.ALIAS}]}
+                if path=="/health":
+                    return {"status":"ok"}
+                if path=="/v1/chat/completions" and not auth:
+                    raise ValueError("Local API HTTP 401")
+                raise AssertionError("Unexpected call")
+            with patch.object(rt.ai_models,"local_engines",return_value=[("llama-server","/bin/llama-server")]), \
+                 patch.object(rt,"free_port",return_value=12345), \
+                 patch.object(rt.subprocess,"Popen",return_value=proc), \
+                 patch.object(runtime,"request",side_effect=request):
+                with runtime:
+                    runtime.start(model,threads=1)
+                    self.assertEqual(runtime.model,model)
+                    self.assertIn(("/v1/chat/completions",False),calls)
+                    self.assertNotIn(("/v1/models",False),calls)
