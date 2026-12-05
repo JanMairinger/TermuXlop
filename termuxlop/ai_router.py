@@ -19,7 +19,7 @@ def route(question):
     read=matches(q,r"\b(zobraz\w*|ukaz\w*|zjisti\w*|zkontroluj\w*|kontrol\w*|porovnej\w*|kolik|jake|jaky|jak|show|check|compare|how many|list|status)\b")
     metric=matches(q,r"\b(vytizen\w*|zatiz\w*|cpu|ram|pamet\w*|disk\w*|uptime|teplot\w*|load|usage|memory|temperature)\b")
     server=matches(q,r"\b(server\w*|host\w*|vps)\b")
-    all_=matches(q,r"\b(vsech\w*|vse|oba|obe|all|both|porovnej|compare)\b")
+    all_=matches(q,r"\b((vsech\w*|vse|oba|obe|all|both)\s+(server\w*|host\w*|vps)|porovnej|compare)\b")
     docker=matches(q,r"\b(docker\w*|kontejner\w*|container\w*)\b")
     if matches(q,r"\b(ne|bez|nezobraz\w*|neukaz\w*|nekontroluj\w*|not|don't|never)\b"):
         return "chat"

@@ -11,6 +11,7 @@ class DirectTests(unittest.TestCase):
             ("Zobraz vytížení všech serverů.","all_servers"),
             ("Kolik Docker kontejnerů běží na HP serveru?","docker_stats"),
             ("Zobraz Docker všech serverů","all_docker"),
+            ("Zobraz počet všech kontejnerů na HP serveru","docker_stats"),
             ("Zobraz informace o mém mobilu","local_system"),
             ("Ukaž seznam serverů","list_servers"),
             ("Show CPU usage of all servers","all_servers"),

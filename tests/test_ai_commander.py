@@ -90,11 +90,13 @@ class CommanderTests(unittest.TestCase):
                 raise AssertionError("Unexpected call")
             with patch.object(rt.ai_models,"local_engines",return_value=[("llama-server","/bin/llama-server")]), \
                  patch.object(rt,"free_port",return_value=12345), \
+                 patch.object(rt,"reasoning_args",return_value=["--reasoning","off"]), \
                  patch.object(rt.subprocess,"Popen",return_value=proc), \
                  patch.object(runtime,"request",side_effect=request):
                 with runtime:
                     runtime.start(model,threads=1)
                     self.assertEqual(runtime.model,model)
+                    self.assertEqual(runtime.reasoning_flags,["--reasoning","off"])
                     self.assertIn(("/v1/chat/completions",False),calls)
                     self.assertNotIn(("/v1/models",False),calls)
 
