@@ -58,6 +58,8 @@ def menu(lang,theme,cache,state):
                     if runtime.running:
                         raise ValueError("Stop the current model first")
                     start(runtime,lang,theme)
+                    if runtime.running:
+                        ai_commander.run(runtime,lang,theme,cache,state)
                 elif choice=="2":
                     runtime.stop()
                     print("STOPPED")

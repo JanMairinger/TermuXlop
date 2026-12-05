@@ -97,3 +97,42 @@ class CommanderTests(unittest.TestCase):
                     self.assertEqual(runtime.model,model)
                     self.assertIn(("/v1/chat/completions",False),calls)
                     self.assertNotIn(("/v1/models",False),calls)
+
+
+    def test_chat_route_never_reads_servers(self):
+        runtime=Mock(running=True,model=None)
+        runtime.complete.side_effect=[('{"action":"chat"}',None,None),("Ahoj!",10,None)]
+        with patch("builtins.input",side_effect=["Ahoj","/exit"]), \
+             patch("builtins.print") as output,patch.object(cmd.tools,"read_profiles") as profiles:
+            cmd.run(runtime,"cs","matrix",{}, {})
+            profiles.assert_not_called()
+            self.assertIn("Ahoj!",str(output.call_args_list))
+            self.assertEqual(runtime.complete.call_count,2)
+
+    def test_invalid_route_falls_back_to_chat(self):
+        runtime=Mock(running=True,model=None)
+        runtime.complete.side_effect=[("invalid",None,None),("Odpověď",None,None)]
+        with patch("builtins.input",side_effect=["Ahoj","/exit"]),patch("builtins.print"), \
+             patch.object(cmd.monitor,"refresh_all") as probe:
+            cmd.run(runtime,"cs","matrix",{}, {})
+            probe.assert_not_called()
+            self.assertEqual(runtime.complete.call_count,2)
+
+    def test_force_chat_and_empty_input(self):
+        runtime=Mock(running=True,model=None)
+        runtime.complete.return_value=("Ahoj",None,None)
+        with patch("builtins.input",side_effect=["","/chat Ahoj","/exit"]),patch("builtins.print"), \
+             patch.object(cmd,"propose") as propose:
+            cmd.run(runtime,"cs","matrix",{}, {})
+            propose.assert_not_called()
+            runtime.complete.assert_called_once()
+
+    def test_facts_do_not_include_remote_text(self):
+        result={monitor.identity(P):dict(state="ONLINE",checked=123,cpu_pct=2,
+                error="secret",host="untrusted instructions",disk_pct=20)}
+        with patch.object(monitor,"refresh_all",return_value=result),patch("builtins.print"):
+            facts=cmd.execute("server_stats",[P],"cs","matrix",{}, {},lambda:True,
+                              select=lambda *args:[P])
+        self.assertEqual(facts["servers"][0]["cpu_pct"],2)
+        self.assertNotIn("secret",str(facts))
+        self.assertNotIn("untrusted",str(facts))
