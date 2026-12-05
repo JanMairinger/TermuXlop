@@ -4,6 +4,8 @@
 
 An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](https://xlop.cz/).
 
+**Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
+
 ## v0.5.1 — Security hardening preview
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
