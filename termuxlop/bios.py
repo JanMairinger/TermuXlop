@@ -3,7 +3,7 @@
 import os
 import sys
 from .docker_ui import cells, fit, status, counts
-from .banner import LOGO, LOGO_WIDTH
+from .banner import logo_rows
 
 def available():
     return (sys.stdin.isatty() and sys.stdout.isatty()
@@ -80,6 +80,19 @@ def bar(win,y,text,p,c):
     _,w=win.getmaxyx()
     put(win,y,0,fit(text,w-1),p.get("header",c.A_REVERSE)|c.A_BOLD)
 
+def draw_logo(win, start, rows, p, c):
+    _, w = win.getmaxyx()
+    for y, row in enumerate(rows, start):
+        x = max(1, (w - sum(len(text) for text, _ in row)) // 2)
+        for text, role in row:
+            attr = p.get("main", 0)
+            if role == "accent":
+                attr |= c.A_BOLD
+            if text:
+                put(win, y, x, text, attr)
+            x += len(text)
+
+
 def choice_screen(win,title,options,theme,subtitle):
     c,p=init(win,theme)
     selected=0
@@ -95,10 +108,11 @@ def choice_screen(win,title,options,theme,subtitle):
         for y,note in enumerate(notes,1):
             put(win,y,1,note,p.get("main",0))
         start=2+len(notes)
-        if title in ("MAIN MENU","HLAVNÍ MENU") and w>=LOGO_WIDTH+2 and h>=24:
-            for y,line in enumerate(LOGO,start):
-                put(win,y,max(1,(w-LOGO_WIDTH)//2),line,p.get("main",0)|c.A_BOLD)
-            start+=len(LOGO)+1
+        if title in ("MAIN MENU","HLAVNÍ MENU"):
+            rows = logo_rows(w - 2, max_rows=max(0, h - start - 8))
+            if len(rows) > 1:
+                draw_logo(win, start, rows, p, c)
+                start += len(rows) + 1
         visible=max(1,h-start-2)
         first=(selected//visible)*visible
         for y,(number,label) in enumerate(options[first:first+visible],start):
