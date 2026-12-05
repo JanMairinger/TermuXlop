@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """BIOS AI inventory. All network checks are explicit."""
 from pathlib import Path
-from . import ai_models as models, bios, data_ui, menus, tools, ai_local_menu
+from . import ai_models as models, bios, data_ui, menus, tools, ai_local_menu, infra_menu
 
 def kind_choice(lang):
     value=input("1 Ollama | 2 llama.cpp / OpenAI-compatible | 0 Back: ").strip()
@@ -97,6 +97,7 @@ def menu(lang,theme,cache=None,state=None):
              ("4",tr(lang,"Direct API profiles / VPN / HTTPS","Přímá API připojení / VPN / HTTPS")),
              ("5",tr(lang,"Local AI Runtime / Commander","Místní AI Runtime / Commander")),
              ("6",tr(lang,"Quick AI chat","Rychlý AI chat")),
+             ("7",tr(lang,"Infrastructure memory / GitHub","Paměť infrastruktury / GitHub")),
              ("0",tr(lang,"Back","Zpět"))]
     while True:
         used,choice=bios.choose("AI MODEL MANAGER",choices,theme,
@@ -110,6 +111,9 @@ def menu(lang,theme,cache=None,state=None):
             choice=input("> ").strip()
         if choice in ("","0","00"):
             return
+        if choice=="7":
+            infra_menu.menu(lang,theme)
+            continue
         if choice in ("5","6"):
             ai_local_menu.menu(lang,theme,cache,state,quick=choice=="6")
             continue

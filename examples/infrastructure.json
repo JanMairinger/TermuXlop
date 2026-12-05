@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "servers": [
+    {
+      "name": "Example-server",
+      "containers": [
+        {
+          "name": "example-web",
+          "image": "nginx:stable",
+          "state": "running"
+        }
+      ]
+    }
+  ]
+}

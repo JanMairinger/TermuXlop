@@ -6,7 +6,7 @@ import os
 import platform
 import shutil
 from .docker_ui import cells
-from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router, ai_diagnostics, ai_discovery
+from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router, ai_diagnostics, ai_discovery, infra_menu
 
 ACTIONS={
     "none":("No supported operation","Žádná podporovaná operace"),
@@ -245,6 +245,21 @@ def run(runtime,lang,theme,cache,state):
         try:
             if len(question)>1000:
                 raise ValueError("Request must contain 1–1000 characters")
+            q=ai_router.fold(question).strip().rstrip("?.!")
+            if q in ("/infra","zobraz prehled infrastruktury","ukaz infrastrukturu","jake aplikace provozuji"):
+                infra_menu.overview(lang,theme)
+                if q=="jake aplikace provozuji":
+                    infra_menu.inventory(lang,theme)
+                continue
+            if q in ("/infra refresh","aktualizuj inventuru infrastruktury"):
+                infra_menu.refresh(lang,theme)
+                continue
+            if q in ("/infra sync","nacti infrastrukturu z githubu"):
+                infra_menu.sync(lang,theme)
+                continue
+            if q in ("/infra diff","porovnej infrastrukturu s githubem"):
+                infra_menu.differences(lang,theme)
+                continue
             if question.startswith("/chat "):
                 reply(runtime,question[6:],lang,theme,history)
                 continue
