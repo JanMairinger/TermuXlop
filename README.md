@@ -59,6 +59,10 @@ Start with the BIOS-style container table or version check. Container details sh
 
 Advanced terminal customization; AI connections; VPN integration and plugin system. All connections will be user-configured.
 
+## Structured results preview
+
+Docker stats, images, Compose projects, disk usage, version, host information, networks, volumes and container inspection use width-aware tables with local pagination. On narrow terminals, labeled fields stack and long values wrap. Server monitoring, saved profiles, local system information and the About screen share the same visual style. Logs and interactive SSH remain streaming terminal output; confirmations and authentication are unchanged. No new remote dependencies.
+
 ## Privacy and security
 
 Do not commit passwords, tokens, private keys or personal server configurations. This preview stores display name, language, theme, SSH connection metadata (including optional key paths), and user-defined application commands locally. Never put secrets into command arguments. SSH explicitly checks host keys (interactive ask, batch yes), disables agent/X11 forwarding and incidental port forwarding, local commands and implicit multiplexing. Optional Docker connection reuse is explicit. Configuration permissions are repaired on access and symlinks/non-regular/hard-linked files are rejected. Docker output control characters are filtered; logs may still contain secrets. Common credential arguments are rejected in saved application commands; this is only a heuristic. See [SECURITY.md](SECURITY.md). Run `python scripts/check_secrets.py` before pushing; the GitHub workflow repeats this check and the tests. Network queries and application commands execute only when explicitly selected. No automatic remote connections or software updates are performed.

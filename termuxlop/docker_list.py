@@ -26,7 +26,7 @@ def parse_row(raw):
                 ports=clean(obj.get("Ports", "")), networks=clean(obj.get("Networks", "")),
                 created=clean(obj.get("CreatedAt", "")), mounts=clean(obj.get("Mounts", "")))
 
-def consume(stream, output):
+def consume(stream, output, parser=parse_row):
     """Recognize marked rows at line starts; relay all other bytes immediately."""
     rows = []
     pending = bytearray()
@@ -53,7 +53,9 @@ def consume(stream, output):
             elif mode == "row":
                 if b == 10:
                     try:
-                        rows.append(parse_row(bytes(pending).rstrip(b"\r")))
+                        rows.append(parser(bytes(pending).rstrip(b"\r")))
+                        if len(rows) > 10000:
+                            raise ValueError("Too many result rows")
                     except (ValueError, TypeError) as exc:
                         error = exc
                     pending.clear()
@@ -74,7 +76,7 @@ def consume(stream, output):
     output.flush()
     if error is not None:
         raise ValueError("Could not parse Docker container list") from error
-    if len({r["id"] for r in rows}) != len(rows):
+    if parser is parse_row and len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Duplicate Docker container IDs")
     return rows
 
@@ -118,13 +120,13 @@ def safe_run(args):
                 proc.wait()
             raise
 
-def capture(args):
+def capture(args, parser=parse_row):
     # stdin and stderr stay attached to the terminal for SSH authentication.
     # Remote PTY output is read from stdout, with prompts forwarded immediately.
     with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
         try:
             output = SafeOutput(sys.stdout.buffer)
-            rows = consume(proc.stdout, output)
+            rows = consume(proc.stdout, output, parser)
             output.finish()
             code = proc.wait()
         except BaseException:

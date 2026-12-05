@@ -2,7 +2,7 @@
 """Remote Docker CLI over an existing user-selected OpenSSH profile."""
 import re
 import shlex
-from . import tools, menus, docker_list, docker_ui, bios
+from . import tools, menus, docker_list, docker_ui, bios, data_ui, docker_views
 from .ssh_session import SSHSession
 
 CONTAINER_ACTIONS = {
@@ -68,6 +68,19 @@ def execute(profile, action, container=None, sudo=False, confirmed=False, sessio
         raise ValueError("A full container ID is required for changes")
     return docker_list.safe_run(command_args(profile, action, container, sudo, session))
 
+def show_result(profile, action, lang, theme, container=None, sudo=False, confirmed=False, session=None):
+    if action not in docker_views.ACTIONS:
+        return execute(profile, action, container, sudo, confirmed, session)
+    args = command_args(profile, action, container, sudo, session)
+    original = shlex.split(args[-1])
+    prefix = 3 if sudo else 1
+    remote = original[:prefix] + docker_views.parts(action, original[prefix:])
+    args[-1] = shlex.join(["sh", "-c", docker_views.WRAP, "termuxlop"] + remote)
+    lines = docker_list.capture(args, parser=docker_views.parse_line)
+    title, headers, rows = docker_views.view(action, lines, lang)
+    data_ui.browse(title, headers, rows, theme, lang)
+    return 0
+
 def confirm(lang, profile, action, target, name=None):
     tr = menus.tr
     print(tr(lang, "WARNING: This changes a remote container and may interrupt services.",
@@ -93,8 +106,8 @@ def detail(profile, row, lang, theme, sudo, session):
         docker_ui.clear()
         print(docker_ui.panel([" CONTAINER / DETAIL", " "+row["name"],
                                " "+row["status"], " Image: "+row["image"]],theme))
-        for key in ("id","created","ports","networks","mounts"):
-            print(f"{key}: {row.get(key) or '-'}")
+        print(data_ui.pairs("DETAIL", [(key, row.get(key) or "-")
+              for key in ("id","created","ports","networks","mounts")], theme, lang))
         options=[(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))]
         used,choice=bios.choose(tr(lang,"CONTAINER ACTIONS","AKCE KONTEJNERU"),options,theme,
                                 "\n".join((row["name"],"Status: "+row["status"],"Image: "+row["image"],
@@ -114,7 +127,12 @@ def detail(profile, row, lang, theme, sudo, session):
             continue
         if action == "logs":
             print(tr(lang, "Logs may contain secrets. Do not share them.", "Logy mohou obsahovat tajné údaje. Nesdílej je."))
-        code=execute(profile,action,row["id"],sudo=sudo,confirmed=approved,session=session)
+        try:
+            code=show_result(profile,action,lang,theme,row["id"],sudo=sudo,confirmed=approved,session=session)
+        except (ValueError,OSError) as exc:
+            print(tr(lang,"Error: ","Chyba: ")+str(exc))
+            menus.pause(lang)
+            continue
         print(f"Exit code: {code}")
         menus.pause(lang)
         # Re-fetch the container list after a state change, even on failure.
@@ -207,7 +225,7 @@ def menu(lang, theme):
                     continue
                 if action == "logs":
                     print(tr(lang, "Logs may contain secrets. Do not share them.", "Logy mohou obsahovat tajné údaje. Nesdílej je."))
-                result = execute(profile, action, target, sudo=sudo, confirmed=approved, session=session)
+                result = show_result(profile, action, lang, theme, target, sudo=sudo, confirmed=approved, session=session)
                 print(f"Exit code: {result}")
                 if result:
                     print(tr(lang, "Check the SSH/Docker error above.", "Zkontroluj chybu SSH/Dockeru výše."))

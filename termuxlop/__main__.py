@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios, control
+from . import __version__, menus, docker, bios, control, data_ui
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -73,20 +73,23 @@ def choose_theme(data):
         input(TEXT[data["language"]]["back"])
     return data
 
-def system_info():
-    print(f"OS/kernel: {platform.system()} {platform.release()}")
-    print(f"Architecture: {platform.machine()}")
-    print(f"Python: {platform.python_version()}")
-    print(f"CPU threads: {os.cpu_count() or '?'}")
-    disk = shutil.disk_usage(os.path.expanduser("~"))
-    print(f"Storage free: {disk.free / 2**30:.1f} GiB / {disk.total / 2**30:.1f} GiB")
+def system_info(lang="en", theme="ice-blue"):
+    tr=menus.tr
+    disk=shutil.disk_usage(os.path.expanduser("~"))
+    rows=[("OS / kernel",f"{platform.system()} {platform.release()}"),
+          (tr(lang,"Architecture","Architektura"),platform.machine()),
+          ("Python",platform.python_version()),
+          (tr(lang,"CPU threads","CPU vlákna"),os.cpu_count()),
+          (tr(lang,"Storage free","Volné úložiště"),f"{disk.free/2**30:.1f} GiB / {disk.total/2**30:.1f} GiB")]
     try:
-        with open("/proc/meminfo", encoding="utf-8") as handle:
+        with open("/proc/meminfo",encoding="utf-8") as handle:
             for line in handle:
-                if line.startswith(("MemTotal:", "MemAvailable:")):
-                    print(line.rstrip())
+                if line.startswith(("MemTotal:","MemAvailable:")):
+                    key,value=line.split(":",1)
+                    rows.append((key,value.strip()))
     except OSError:
         pass
+    print(data_ui.pairs(tr(lang,"LOCAL SYSTEM","MÍSTNÍ SYSTÉM"),rows,theme,lang))
 
 def main():
     parser = argparse.ArgumentParser(description="TermuXlop terminal toolkit")
@@ -145,7 +148,7 @@ def main():
         if choice in ("0", "00"):
             return 0
         if choice in ("1", "01"):
-            system_info()
+            system_info(lang,theme)
         elif choice in ("2", "02"):
             menus.profiles("servers", lang, theme)
             continue
@@ -164,10 +167,9 @@ def main():
         elif choice in ("7", "07"):
             menus.updates(lang)
         elif choice in ("8", "08"):
-            print(f"TermuXlop {__version__} | GPL-3.0-only")
-            print("https://github.com/JanMairinger/TermuXlop")
-            print(f"Config: {config_path()}")
-            print(words["future"])
+            print(data_ui.pairs("TERMUXLOP", [("Version",__version__),("License","GPL-3.0-only"),
+                ("GitHub","https://github.com/JanMairinger/TermuXlop"),("Config",config_path()),
+                ("Roadmap",words["future"])],theme,lang))
         elif choice in ("9", "09"):
             docker.menu(lang, theme)
             continue

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Unified navigation and in-memory server snapshots."""
 import time
-from . import bios, menus, tools, monitor, __version__
+from . import bios, menus, tools, monitor, __version__, data_ui
 from .docker_ui import fit, panel, clear
 from .banner import logo_rows
 
@@ -119,11 +119,11 @@ def show_detail(profile,cache,lang,theme):
     key=monitor.identity(profile)
     clear()
     print(panel([" SERVER MONITOR"," "+profile["name"]," "+profile["host"]],theme))
-    print("\n".join(monitor.detail_lines(profile,cache.get(key))))
+    print(data_ui.pairs("SERVER DETAIL", data_ui.text_pairs(monitor.detail_lines(profile,cache.get(key))), theme, lang))
     question=menus.tr(lang,"Refresh with interactive SSH? [Y/n]: ","Obnovit přes interaktivní SSH? [A/n]: ")
     if input(question).strip().lower() in ("","y","yes","a","ano"):
         cache[key]=monitor.probe(profile,interactive=True)
-        print("\n".join(monitor.detail_lines(profile,cache[key])))
+        print(data_ui.pairs("SERVER DETAIL", data_ui.text_pairs(monitor.detail_lines(profile,cache[key])), theme, lang))
     menus.pause(lang)
 
 def choose(data,cache,state):
@@ -157,9 +157,12 @@ def plain_monitor(data,cache):
         return
     while True:
         clear()
-        print(panel([" SERVER MONITOR"],theme))
+        rows=[]
         for i,p in enumerate(profiles,1):
-            print(f"{i:02} "+metric_row(p,cache.get(monitor.identity(p),{}),60).rstrip())
+            d=cache.get(monitor.identity(p),{})
+            rows.append((i,p["name"],d.get("state","NOT CHECKED"),monitor.pct(d.get("cpu_pct")),
+                         monitor.pct(d.get("memory_pct")),monitor.pct(d.get("disk_pct"))))
+        print(data_ui.render("SERVER MONITOR",("#","Server","Stav" if lang=="cs" else "State","CPU","RAM","Disk"),rows,theme))
         value=input(menus.tr(lang,"R Refresh all | Number Detail | 0 Back: ","R Obnovit | Číslo Detail | 0 Zpět: ")).strip().lower()
         if value in ("0",""):
             return

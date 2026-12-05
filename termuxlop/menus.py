@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import shlex
-from . import tools
+from . import tools, data_ui
 from .banner import color
 from .config import THEMES
 
@@ -55,10 +55,13 @@ def profiles(kind, lang, theme):
     while True:
         try:
             entries = tools.read_profiles(kind)
-            heading(f"{title} ({len(entries)})", theme)
-            for i, entry in enumerate(entries, 1):
-                detail = f"{entry['user']}@{entry['host']}:{entry['port']}" if kind == "servers" else ""
-                print(f"│ {i:02}  {entry['name']}  {detail}".rstrip())
+            headers=("#",tr(lang,"Name","Název"))
+            rows=[(i,entry["name"]) for i,entry in enumerate(entries,1)]
+            if kind=="servers":
+                headers+=("Host / IP","SSH", "Port")
+                rows=[(i,entry["name"],entry["host"],entry["user"],entry["port"]) for i,entry in enumerate(entries,1)]
+            print(data_ui.render(f"{title} ({len(entries)})",headers,rows,theme))
+            heading(tr(lang,"Actions","Akce"),theme)
             if not entries:
                 print("│ " + tr(lang, "No profiles yet", "Zatím žádné profily"))
             for n, en, cs in (("1", "Connect / Run", "Připojit / Spustit"),
