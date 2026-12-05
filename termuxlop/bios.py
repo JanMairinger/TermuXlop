@@ -86,7 +86,7 @@ def draw_logo(win, start, rows, p, c):
         x = max(1, (w - sum(len(text) for text, _ in row)) // 2)
         for text, role in row:
             attr = p.get("main", 0)
-            if role == "accent":
+            if role != "frame":
                 attr |= c.A_BOLD
             if text:
                 put(win, y, x, text, attr)
