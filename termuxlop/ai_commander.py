@@ -6,7 +6,7 @@ import os
 import platform
 import shutil
 from .docker_ui import cells
-from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router, ai_diagnostics
+from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router, ai_diagnostics, ai_discovery
 
 ACTIONS={
     "none":("No supported operation","Žádná podporovaná operace"),
@@ -22,6 +22,7 @@ ACTIONS={
     "network_list":("Network interfaces and counters","Síťová rozhraní a počítadla"),
     "docker_list":("List Docker containers","Seznam Docker kontejnerů"),
     "docker_usage":("Docker CPU and memory usage","Vytížení CPU a RAM kontejnerů"),
+    "service_find":("Find a Docker application across servers","Vyhledání Docker aplikace napříč servery"),
 }
 SCHEMA={"type":"object","properties":{"action":{"type":"string","enum":list(ACTIONS)}},
         "required":["action"],"additionalProperties":False}
@@ -78,18 +79,20 @@ def local_rows():
     return rows
 
 def select_profiles(action,profiles,lang):
-    if action in ("all_servers","all_docker"):
+    if action in ("all_servers","all_docker","service_find"):
         return profiles
     i=menus.index_for(profiles,lang)
     return [] if i is None else [profiles[i]]
 
-def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profiles):
+def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profiles,lookup=None):
     """No arbitrary model arguments, no command dispatch, no model feedback loop."""
     if action not in ACTIONS:
         raise ValueError("Unsupported action")
     if action in ("none","chat"):
         print(menus.tr(lang,"No tool executed.","Žádný nástroj nebyl spuštěn."))
         return None
+    if action=="service_find" and (not isinstance(lookup,str) or not ai_discovery.variants(lookup)):
+        raise ValueError("Missing service name")
     selected=[]
     if action in ("server_stats","docker_stats","all_servers","all_docker") or action in ai_diagnostics.COMMANDS:
         selected=select(action,profiles,lang) if profiles else []
@@ -102,7 +105,7 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
     print(data_ui.pairs("AI ACTION",[
         ("Tool",ACTIONS[action][lang=="cs"]),
         ("Target",", ".join(p["name"] for p in selected) or "LOCAL"),
-        ("Mode","READ ONLY")],theme,lang))
+        ("Mode","READ ONLY")]+([("Search",lookup)] if action=="service_find" else []),theme,lang))
     if not confirm():
         print(menus.tr(lang,"Action cancelled.","Akce zrušena."))
         return None
@@ -114,6 +117,8 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
         print(data_ui.render("SERVERS",("Name","Host","Port"),
             [(p["name"],p["host"],p["port"]) for p in profiles],theme))
         return {"configured_servers":len(profiles)}
+    if action=="service_find":
+        return ai_discovery.display(selected,lookup,lang,theme)
     if action in ai_diagnostics.COMMANDS:
         facts=[]
         for p in selected:
@@ -169,6 +174,11 @@ def summarize(facts,lang):
         return tr(lang,"Configured servers: ","Nastavených serverů: ")+str(facts["configured_servers"])
     if "local_system" in facts:
         return tr(lang,"Local measurements are in the table.","Naměřené informace o zařízení jsou v tabulce.")
+    if "service_search" in facts:
+        s=facts["service_search"]
+        return (tr(lang,"Matching running containers: ","Odpovídající běžící kontejnery: ")+str(s["running"])
+                +" | "+tr(lang,"Other states: ","Ostatní stavy: ")+str(s["other"])
+                +" | "+tr(lang,"Complete scan: ","Úplná kontrola: ")+(tr(lang,"Yes","Ano") if s["complete"] else tr(lang,"No","Ne")))
     lines=[]
     for row in facts.get("diagnostics",[]):
         lines.append(row["name"]+": "+row["status"]+(" | "+str(row["shown"])+"/"+str(row["total"]) if row["total"] is not None else ""))
@@ -196,7 +206,7 @@ def reply(runtime,question,lang,theme,history):
     language="Czech" if lang=="cs" else "English"
     previous="\n".join("User: "+q[:150]+"\nAssistant: "+a[:200] for q,a in history[-1:])
     prompt=("You are TermuXlop's local AI assistant. Answer directly and briefly in "+language+
-            ". Do not reason aloud or claim live data or actions. Only TermuXlop can run read-only tools after user approval. "+
+            ". Do not reason aloud or claim live data or actions. If asked about actual infrastructure, say you do not know without a diagnostic. Only TermuXlop can run read-only tools after user approval. "+
             previous+"\nUser: "+question)
     title="AI / GEMMA" if runtime.model is not None and "gemma" in runtime.model.name.lower() else "AI / LOCAL"
     print(data_ui.pairs(title,[("Mode","DIRECT / STREAM")],theme,lang))
@@ -249,7 +259,7 @@ def run(runtime,lang,theme,cache,state):
             profiles=tools.read_profiles("servers") if action!="local_system" else []
             picked=[]
             def select(action,profiles,lang):
-                if action in ("all_servers","all_docker") or (action in ai_diagnostics.COMMANDS and ai_router.all_targets(question)):
+                if action in ("all_servers","all_docker","service_find") or (action in ai_diagnostics.COMMANDS and ai_router.all_targets(question)):
                     chosen=list(profiles)
                 else:
                     found=ai_router.target_matches(question,profiles)
@@ -264,7 +274,7 @@ def run(runtime,lang,theme,cache,state):
                 return chosen
             def confirm():
                 return input(tr(lang,"Execute read-only action? [y/N]: ","Provést pouze čtení? [a/N]: ")).strip().lower() in (("a","ano") if lang=="cs" else ("y","yes"))
-            facts=execute(action,profiles,lang,theme,cache,state,confirm,select=select)
+            facts=execute(action,profiles,lang,theme,cache,state,confirm,select=select,lookup=ai_router.service_term(question) if action=="service_find" else None)
             if facts is not None:
                 if picked:
                     last_targets=[monitor.identity(p) for p in picked]

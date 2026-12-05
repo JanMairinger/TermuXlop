@@ -15,6 +15,7 @@ COMMANDS={
     "process_list":("ps","-eo","pid,comm,pcpu,pmem","--sort=-pcpu"),
     "network_list":("cat","/proc/net/dev"),
     "docker_list":("docker","ps","-a","--format","{{.Names}}\t{{.State}}\t{{.Status}}"),
+    "service_find":("docker","ps","-a","--format","{{.Names}}\t{{.Image}}\t{{.State}}\t{{.Status}}"),
     "docker_usage":("docker","stats","--no-stream","--format","{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}"),
 }
 HEADERS={
@@ -22,6 +23,7 @@ HEADERS={
     "process_list":("PID","Process","CPU %","RAM %"),
     "network_list":("Interface","RX bytes","TX bytes"),
     "docker_list":("Container","State","Status"),
+    "service_find":("Container","Image","State","Status"),
     "docker_usage":("Container","CPU %","RAM","RAM %"),
 }
 

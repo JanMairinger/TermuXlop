@@ -17,6 +17,25 @@ def followup(question):
     q=fold(question).strip()
     return matches(q,r"^(a |and |what about )(?:co )?(?:ram|cpu|pamet\w*|disk\w*|teplot\w*|uptime|docker|kontejner\w*|proces\w*|sit\w*|network|memory|temperature|containers?|processes?)[?.! ]*$")
 
+def service_term(question):
+    """Recognize explicit location questions; the term is only a local filter."""
+    q=fold(question).strip().rstrip("?.!").strip()
+    patterns=(
+        r"^(?:na (?:jakem|kterem) serveru|kde) (?:bezi|je|najdu|je nainstalovan[ayoe]?) (.+)$",
+        r"^(?:najdi|vyhledej) (?:aplikaci |sluzbu |kontejner )?(.+?) (?:na vsech serverech|na serverech)$",
+        r"^(?:where (?:is|does)) (.+?)(?: running| run)?$",
+        r"^(?:which server (?:runs|hosts)) (.+)$",
+        r"^find (?:the )?(?:service |container |app )?(.+?) (?:on all servers|across servers)$",
+    )
+    for pattern in patterns:
+        m=re.fullmatch(pattern,q)
+        if m:
+            term=m[1].strip()
+            term=re.sub(r"^(?:aplikace|sluzba|kontejner|the service|the container) ","",term)
+            if 1<=len(term)<=120 and re.fullmatch(r"[a-z0-9][a-z0-9 ._:/-]*",term):
+                return term
+    return None
+
 def route(question):
     q=fold(question).strip()
     if matches(q,r"^(co je|co znamena|what is|what does|vysvetli|explain)\b"):
@@ -31,6 +50,8 @@ def route(question):
     docker=matches(q,r"\b(docker\w*|kontejner\w*|container\w*)\b")
     if matches(q,r"\b(ne|bez|nezobraz\w*|neukaz\w*|nekontroluj\w*|not|don't|never)\b"):
         return "chat"
+    if service_term(question) is not None:
+        return "service_find"
     if read and docker:
         if matches(q,r"\b(vytizen\w*|cpu|ram|pamet\w*|usage|stats|memory)\b"):
             return "docker_usage"
