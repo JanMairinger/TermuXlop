@@ -30,12 +30,37 @@ def start(runtime,lang,theme):
         return
     print(tr(lang,"Loading model...","Načítám model..."),flush=True)
     runtime.start(row[1],threads=threads,context=2048)
+    try:
+        ai_runtime.remember_model(row[1])
+    except (OSError,ValueError):
+        print(tr(lang,"Model preference could not be saved.","Preferovaný model se nepodařilo uložit."))
     print(tr(lang,"Local AI ready.","Lokální AI připravena."))
     print("Reasoning: "+(" ".join(runtime.reasoning_flags) if runtime.reasoning_flags else "CLI flag not available; request-level off"))
 
-def menu(lang,theme,cache,state):
+def quick_start(runtime,lang,theme,cache,state):
+    tr=menus.tr
+    if not runtime.running:
+        path=ai_runtime.quick_model()
+        print(data_ui.pairs("QUICK START",[("Model",path.name),("Context",2048),
+             ("Threads",min(4,os.cpu_count() or 1)),("Bind","127.0.0.1")],theme,lang))
+        print(tr(lang,"Loading model...","Načítám model..."),flush=True)
+        runtime.start(path,threads=min(4,os.cpu_count() or 1),context=2048)
+        try:
+            ai_runtime.remember_model(path)
+        except (OSError,ValueError):
+            print(tr(lang,"Model preference could not be saved.","Preferovaný model se nepodařilo uložit."))
+    ai_commander.run(runtime,lang,theme,cache,state)
+
+def menu(lang,theme,cache,state,quick=False):
     tr=menus.tr
     with ai_runtime.Runtime() as runtime:
+        if quick:
+            try:
+                quick_start(runtime,lang,theme,cache,state)
+            except (OSError,ValueError,RuntimeError,KeyError,TypeError,http.client.HTTPException) as exc:
+                print(tr(lang,"AI error: ","Chyba AI: ")+data_ui.value_text(exc))
+            menus.pause(lang)
+            return
         while True:
             status="RUNNING" if runtime.running else "STOPPED"
             model=runtime.model.name if runtime.model is not None and runtime.running else "-"
@@ -44,6 +69,7 @@ def menu(lang,theme,cache,state):
                      ("3",tr(lang,"AI Commander / chat","AI Commander / chat")),
                      ("4",tr(lang,"Benchmark","Test rychlosti")),
                      ("5",tr(lang,"Runtime status","Stav AI enginu")),
+                     ("6",tr(lang,"Quick start preferred model / chat","Rychlý start preferovaného modelu / chat")),
                      ("0",tr(lang,"Back (stops local model)","Zpět (zastaví model)"))]
             used,choice=bios.choose("LOCAL AI RUNTIME",choices,theme,status+" | "+model)
             if not used:
@@ -74,6 +100,8 @@ def menu(lang,theme,cache,state):
                     print(data_ui.pairs("AI BENCHMARK",[("Output",text),
                         ("Generation tok/s",None if speed is None else f"{speed:.1f}"),
                         ("End-to-end tok/s",None if rate is None else f"{rate:.1f}")],theme,lang))
+                elif choice=="6":
+                    quick_start(runtime,lang,theme,cache,state)
                 elif choice=="5":
                     print(data_ui.pairs("AI RUNTIME",[("State",status),("Model",model),
                         ("Local port",runtime.port if runtime.running else None),

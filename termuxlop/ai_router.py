@@ -10,6 +10,13 @@ def fold(text):
 def matches(text,pattern):
     return re.search(pattern,text) is not None
 
+def all_targets(question):
+    return matches(fold(question),r"\b((vsech\w*|vse|oba|obe|all|both)\s+(server\w*|host\w*|vps)|porovnej|compare)\b")
+
+def followup(question):
+    q=fold(question).strip()
+    return matches(q,r"^(a |and |what about )(?:co )?(?:ram|cpu|pamet\w*|disk\w*|teplot\w*|uptime|docker|kontejner\w*|proces\w*|sit\w*|network|memory|temperature|containers?|processes?)[?.! ]*$")
+
 def route(question):
     q=fold(question).strip()
     if matches(q,r"^(co je|co znamena|what is|what does|vysvetli|explain)\b"):
@@ -19,12 +26,24 @@ def route(question):
     read=matches(q,r"\b(zobraz\w*|ukaz\w*|zjisti\w*|zkontroluj\w*|kontrol\w*|porovnej\w*|kolik|jake|jaky|jak|show|check|compare|how many|list|status)\b")
     metric=matches(q,r"\b(vytizen\w*|zatiz\w*|cpu|ram|pamet\w*|disk\w*|uptime|teplot\w*|load|usage|memory|temperature)\b")
     server=matches(q,r"\b(server\w*|host\w*|vps)\b")
-    all_=matches(q,r"\b((vsech\w*|vse|oba|obe|all|both)\s+(server\w*|host\w*|vps)|porovnej|compare)\b")
+    all_=all_targets(q)
+    read=read or followup(q)
     docker=matches(q,r"\b(docker\w*|kontejner\w*|container\w*)\b")
     if matches(q,r"\b(ne|bez|nezobraz\w*|neukaz\w*|nekontroluj\w*|not|don't|never)\b"):
         return "chat"
     if read and docker:
+        if matches(q,r"\b(vytizen\w*|cpu|ram|pamet\w*|usage|stats|memory)\b"):
+            return "docker_usage"
+        if matches(q,r"\b(seznam|list|vycet|jake|ktere|which)\b") and not matches(q,r"\b(kolik|pocet|count|how many)\b"):
+            return "docker_list"
         return "all_docker" if all_ else "docker_stats"
+    if read and matches(q,r"\b(proces\w*|process\w*)\b"):
+        return "process_list"
+    if read and matches(q,r"\b(rozhran\w*|interface\w*|sitov\w*|network\w*)\b"):
+        return "network_list"
+    if read and matches(q,r"\b(disk\w*|mount\w*|filesystem\w*|oddil\w*)\b"):
+        if matches(q,r"\b(seznam|list|vsech\w*|pripojen\w*|mount\w*|filesystem\w*|oddil\w*|kapacit\w*|voln\w*)\b"):
+            return "disk_list"
     if read and matches(q,r"\b(mobil\w*|telefon\w*|phone|android|zarizen\w*|local system)\b") and not server:
         return "local_system"
     if matches(q,r"\b(seznam|list|vycet)\b") and server and not metric:

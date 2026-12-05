@@ -103,31 +103,31 @@ class CommanderTests(unittest.TestCase):
 
     def test_chat_route_never_reads_servers(self):
         runtime=Mock(running=True,model=None)
-        runtime.complete.return_value=("Ahoj!",10,None)
+        runtime.stream.side_effect=lambda prompt,emit,**kwargs: (emit("Ahoj!"),("Ahoj!",10,None))[1]
         with patch("builtins.input",side_effect=["Ahoj","/exit"]), \
              patch("builtins.print") as output,patch.object(cmd.tools,"read_profiles") as profiles:
             cmd.run(runtime,"cs","matrix",{}, {})
             profiles.assert_not_called()
             self.assertIn("Ahoj!",str(output.call_args_list))
-            runtime.complete.assert_called_once()
+            runtime.stream.assert_called_once()
 
     def test_unrecognized_request_is_chat_only(self):
         runtime=Mock(running=True,model=None)
-        runtime.complete.return_value=("Odpověď",None,None)
+        runtime.stream.side_effect=lambda prompt,emit,**kwargs: (emit("Odpověď"),("Odpověď",None,None))[1]
         with patch("builtins.input",side_effect=["Ahoj","/exit"]),patch("builtins.print"), \
              patch.object(cmd.monitor,"refresh_all") as probe:
             cmd.run(runtime,"cs","matrix",{}, {})
             probe.assert_not_called()
-            runtime.complete.assert_called_once()
+            runtime.stream.assert_called_once()
 
     def test_force_chat_and_empty_input(self):
         runtime=Mock(running=True,model=None)
-        runtime.complete.return_value=("Ahoj",None,None)
+        runtime.stream.side_effect=lambda prompt,emit,**kwargs: (emit("Ahoj"),("Ahoj",None,None))[1]
         with patch("builtins.input",side_effect=["","/chat Ahoj","/exit"]),patch("builtins.print"), \
              patch.object(cmd,"propose") as propose:
             cmd.run(runtime,"cs","matrix",{}, {})
             propose.assert_not_called()
-            runtime.complete.assert_called_once()
+            runtime.stream.assert_called_once()
 
     def test_facts_do_not_include_remote_text(self):
         result={monitor.identity(P):dict(state="ONLINE",checked=123,cpu_pct=2,

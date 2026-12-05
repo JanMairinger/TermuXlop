@@ -5,7 +5,8 @@ import http.client
 import os
 import platform
 import shutil
-from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router
+from .docker_ui import cells
+from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router, ai_diagnostics
 
 ACTIONS={
     "none":("No supported operation","Žádná podporovaná operace"),
@@ -16,6 +17,11 @@ ACTIONS={
     "docker_stats":("Read Docker container counts","Počty Docker kontejnerů"),
     "all_servers":("Read resource usage of all servers","Vytížení všech serverů"),
     "all_docker":("Read Docker counts on all servers","Počty Docker kontejnerů všech serverů"),
+    "disk_list":("Mounted filesystems","Připojené disky a souborové systémy"),
+    "process_list":("Top processes by CPU","Nejnáročnější procesy podle CPU"),
+    "network_list":("Network interfaces and counters","Síťová rozhraní a počítadla"),
+    "docker_list":("List Docker containers","Seznam Docker kontejnerů"),
+    "docker_usage":("Docker CPU and memory usage","Vytížení CPU a RAM kontejnerů"),
 }
 SCHEMA={"type":"object","properties":{"action":{"type":"string","enum":list(ACTIONS)}},
         "required":["action"],"additionalProperties":False}
@@ -85,7 +91,7 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
         print(menus.tr(lang,"No tool executed.","Žádný nástroj nebyl spuštěn."))
         return None
     selected=[]
-    if action in ("server_stats","docker_stats","all_servers","all_docker"):
+    if action in ("server_stats","docker_stats","all_servers","all_docker") or action in ai_diagnostics.COMMANDS:
         selected=select(action,profiles,lang) if profiles else []
         if not selected:
             print(menus.tr(lang,"No target selected.","Nebyl vybrán žádný server."))
@@ -108,6 +114,12 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
         print(data_ui.render("SERVERS",("Name","Host","Port"),
             [(p["name"],p["host"],p["port"]) for p in profiles],theme))
         return {"configured_servers":len(profiles)}
+    if action in ai_diagnostics.COMMANDS:
+        facts=[]
+        for p in selected:
+            status,shown,total=ai_diagnostics.display(p,action,lang,theme)
+            facts.append({"name":p["name"],"status":status,"shown":shown,"total":total})
+        return {"diagnostics":facts}
     result=monitor.refresh_all(selected,docker=action in ("docker_stats","all_docker"))
     cache.update(result)
     dashboard_extra.record(state,selected,result)
@@ -138,15 +150,16 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
     for i,p in enumerate(selected[:12],1):
         d=result.get(monitor.identity(p),{})
         status=d.get("state")
-        item={"server_number":i,"ssh":status if status in
+        item={"server_number":i,"name":p["name"],"ssh":status if status in
               ("ONLINE","AUTH","SSH ERROR","TIMEOUT","ERROR") else "UNKNOWN"}
         if status=="ONLINE":
             for key in ("cpu_pct","memory_pct","disk_pct","uptime","cpu_temp_c"):
                 value=d.get(key)
                 if type(value) in (int,float):
                     item[key]=value
-            if action in ("docker_stats","all_docker") and d.get("docker_counts") is not None:
-                item["docker"]=dict(zip(("total","running","stopped","other","unhealthy"),d["docker_counts"]))
+            if action in ("docker_stats","all_docker"):
+                counts=d.get("docker_counts")
+                item["docker"]=dict(zip(("total","running","stopped","other","unhealthy"),counts)) if counts is not None else None
         facts.append(item)
     return {"servers":facts,"omitted":max(0,len(selected)-len(facts))}
 
@@ -157,14 +170,19 @@ def summarize(facts,lang):
     if "local_system" in facts:
         return tr(lang,"Local measurements are in the table.","Naměřené informace o zařízení jsou v tabulce.")
     lines=[]
+    for row in facts.get("diagnostics",[]):
+        lines.append(row["name"]+": "+row["status"]+(" | "+str(row["shown"])+"/"+str(row["total"]) if row["total"] is not None else ""))
     for row in facts.get("servers",[]):
-        text=tr(lang,"Server ","Server ")+str(row["server_number"])+": SSH "+row["ssh"]
+        text=row.get("name","Server "+str(row["server_number"]))+": SSH "+row["ssh"]
         if row["ssh"]=="ONLINE":
             if "docker" in row:
                 d=row["docker"]
-                text+=" | "+tr(lang,"Docker running: ","Docker běží: ")+str(d["running"])
-                text+=" | "+tr(lang,"stopped: ","zastavené: ")+str(d["stopped"])
-                text+=" | "+tr(lang,"unhealthy: ","nezdravé: ")+str(d["unhealthy"])
+                if d is None:
+                    text+=" | Docker N/A"
+                else:
+                    text+=" | "+tr(lang,"Docker running: ","Docker běží: ")+str(d["running"])
+                    text+=" | "+tr(lang,"stopped: ","zastavené: ")+str(d["stopped"])
+                    text+=" | "+tr(lang,"unhealthy: ","nezdravé: ")+str(d["unhealthy"])
             else:
                 text+=" | CPU "+monitor.pct(row.get("cpu_pct"))
                 text+=" | RAM "+monitor.pct(row.get("memory_pct"))
@@ -180,9 +198,17 @@ def reply(runtime,question,lang,theme,history):
     prompt=("You are TermuXlop's local AI assistant. Answer directly and briefly in "+language+
             ". Do not reason aloud or claim live data or actions. Only TermuXlop can run read-only tools after user approval. "+
             previous+"\nUser: "+question)
-    text,speed,rate=runtime.complete(prompt[:1800],max_tokens=128)
-    print(data_ui.pairs("AI / GEMMA" if runtime.model is not None and
-          "gemma" in runtime.model.name.lower() else "AI / LOCAL",[("AI",text)],theme,lang))
+    title="AI / GEMMA" if runtime.model is not None and "gemma" in runtime.model.name.lower() else "AI / LOCAL"
+    print(data_ui.pairs(title,[("Mode","DIRECT / STREAM")],theme,lang))
+    print("AI: ",end="",flush=True)
+    def emit(chunk):
+        # Preserve whitespace for natural text but remove terminal control codes.
+        safe="".join(ch if ch=="\n" else " " if ch=="\t" else cells(ch) for ch in chunk)
+        print(safe,end="",flush=True)
+    try:
+        text,speed,rate=runtime.stream(prompt[:1800],emit,max_tokens=128)
+    finally:
+        print()
     history.append((question[:150],text[:200]))
     del history[:-1]
     if speed is not None:
@@ -194,6 +220,9 @@ def run(runtime,lang,theme,cache,state):
     tr=menus.tr
     history=[]
     last_targets=[]
+    print(data_ui.pairs("TERMUXLOP / AI COMMANDER",[
+        ("Mode","DIRECT / READ ONLY"),("Model",runtime.model.name if runtime.model is not None else "LOCAL"),
+        ("Chat","STREAM / THINKING OFF REQUESTED")],theme,lang))
     print(tr(lang,"AI Commander | Direct mode | /chat TEXT forces chat. /exit returns. Tools require confirmation.",
                   "AI Commander | Přímý režim | /chat TEXT vynutí chat. /exit zpět. Nástroje vyžadují potvrzení."))
     print(tr(lang,"Hello! I can chat or read server statistics.","Ahoj! Můžeme si povídat nebo zkontrolovat servery."))
@@ -217,10 +246,10 @@ def run(runtime,lang,theme,cache,state):
                 print(tr(lang,"This version only supports read-only tools. Nothing executed.",
                               "Tato verze podporuje pouze čtení. Nic nebylo provedeno."))
                 continue
-            profiles=tools.read_profiles("servers") if action in ("list_servers","server_stats","docker_stats","all_servers","all_docker") else []
+            profiles=tools.read_profiles("servers") if action!="local_system" else []
             picked=[]
             def select(action,profiles,lang):
-                if action in ("all_servers","all_docker"):
+                if action in ("all_servers","all_docker") or (action in ai_diagnostics.COMMANDS and ai_router.all_targets(question)):
                     chosen=list(profiles)
                 else:
                     found=ai_router.target_matches(question,profiles)
@@ -229,7 +258,7 @@ def run(runtime,lang,theme,cache,state):
                     else:
                         # Reuse an unambiguous last target only for explicit follow-ups.
                         prior=[p for p in profiles if monitor.identity(p) in last_targets]
-                        follow=ai_router.matches(ai_router.fold(question),r"^(a |and |what about )")
+                        follow=ai_router.followup(question)
                         chosen=prior if not found and follow and len(prior)==1 else select_profiles(action,profiles,lang)
                 picked.extend(chosen)
                 return chosen
@@ -240,6 +269,6 @@ def run(runtime,lang,theme,cache,state):
                 if picked:
                     last_targets=[monitor.identity(p) for p in picked]
                 print(data_ui.pairs(tr(lang,"MEASURED SUMMARY","NAMĚŘENÝ SOUHRN"),
-                                    [("TermuXlop",summarize(facts,lang))],theme,lang))
+                                    [(str(i),line) for i,line in enumerate(summarize(facts,lang).splitlines(),1)],theme,lang))
         except (ValueError,OSError,KeyError,TypeError,http.client.HTTPException) as exc:
             print(tr(lang,"AI error: ","Chyba AI: ")+data_ui.value_text(exc))

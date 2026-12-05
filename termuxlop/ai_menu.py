@@ -96,6 +96,7 @@ def menu(lang,theme,cache=None,state=None):
              ("3",tr(lang,"Remote model API via SSH","Vzdálené modely přes SSH")),
              ("4",tr(lang,"Direct API profiles / VPN / HTTPS","Přímá API připojení / VPN / HTTPS")),
              ("5",tr(lang,"Local AI Runtime / Commander","Místní AI Runtime / Commander")),
+             ("6",tr(lang,"Quick AI chat","Rychlý AI chat")),
              ("0",tr(lang,"Back","Zpět"))]
     while True:
         used,choice=bios.choose("AI MODEL MANAGER",choices,theme,
@@ -109,8 +110,8 @@ def menu(lang,theme,cache=None,state=None):
             choice=input("> ").strip()
         if choice in ("","0","00"):
             return
-        if choice=="5":
-            ai_local_menu.menu(lang,theme,cache,state)
+        if choice in ("5","6"):
+            ai_local_menu.menu(lang,theme,cache,state,quick=choice=="6")
             continue
         action={"1":local_files,"2":local_api,"3":ssh_api,"4":endpoints}.get(choice)
         if action:

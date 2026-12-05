@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
-from . import ai_models
+from . import ai_models, config
 
 LIMIT=1024*1024
 ALIAS="termuxlop-local"
@@ -29,6 +29,26 @@ def validate_model(path):
         if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode) or handle.read(4)!=b"GGUF":
             raise ValueError("Invalid GGUF file")
     return p
+
+def preference_path():
+    return config.config_path().parent/"ai_local_model.json"
+
+def remember_model(path,store=None):
+    model=validate_model(path)
+    config.private_write(store or preference_path(),{"model":str(model)})
+
+def quick_model(root=None,store=None):
+    try:
+        saved=config.private_read(store or preference_path())
+    except FileNotFoundError:
+        rows,_=ai_models.scan_gguf(root or Path.home())
+        gemmas=[r for r in preferred(rows) if "gemma-3-1b-it" in r[0].lower()]
+        if len(gemmas)!=1:
+            raise ValueError("Select a model manually first (no unique Gemma 3 1B IT)")
+        return validate_model(gemmas[0][1])
+    if not isinstance(saved,dict) or not isinstance(saved.get("model"),str):
+        raise ValueError("Invalid saved AI preference")
+    return validate_model(saved["model"])
 
 def free_port():
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
@@ -219,3 +239,93 @@ class Runtime:
             speed=None
         # Fallback includes prompt evaluation; label it separately in the UI.
         return text,speed,(tokens/elapsed if type(tokens) is int and tokens>=0 else None)
+
+
+    def stream(self,prompt,on_text,max_tokens=128):
+        """Authenticated, loopback-only SSE chat. Only content deltas are emitted."""
+        if not self.running:
+            raise ValueError("Local AI engine is not running")
+        if not isinstance(prompt,str) or not 1<=len(prompt)<=3000:
+            raise ValueError("Prompt must contain 1–3000 characters")
+        if type(max_tokens) is not int or not 1<=max_tokens<=512:
+            raise ValueError("Invalid token limit")
+        payload={"model":ALIAS,"messages":[{"role":"user","content":prompt}],
+                 "temperature":0.4,"max_tokens":max_tokens,"stream":True,
+                 "chat_template_kwargs":{"enable_thinking":False}}
+        conn=http.client.HTTPConnection("127.0.0.1",self.port,timeout=90)
+        start=time.monotonic()
+        try:
+            conn.request("POST","/v1/chat/completions",body=json.dumps(payload).encode(),
+                         headers={"Authorization":"Bearer "+self.token,
+                                  "Content-Type":"application/json","Accept":"text/event-stream"})
+            response=conn.getresponse()
+            if response.status!=200:
+                raise ValueError("Local AI HTTP "+str(response.status))
+            if "text/event-stream" not in response.getheader("Content-Type","").lower():
+                raise ValueError("Local API does not provide SSE streaming")
+            text,speed,tokens=read_stream(response,on_text,deadline=start+120)
+            if not self.running:
+                raise ValueError("Local AI engine exited")
+            elapsed=max(0.001,time.monotonic()-start)
+            return text,speed,tokens/elapsed if tokens is not None else None
+        finally:
+            conn.close()
+
+def read_stream(response,on_text,deadline):
+    """Bounded SSE parser; ignore reasoning, tool-call and role fields."""
+    total=0
+    pieces=[]
+    pending=[]
+    speed=tokens=None
+    finished=False
+    while time.monotonic()<deadline:
+        raw=response.readline(min(65536,LIMIT-total+1))
+        if not raw:
+            break
+        total+=len(raw)
+        if total>LIMIT or len(raw)>=65536 or not raw.endswith(b"\n"):
+            raise ValueError("Invalid or oversized AI stream")
+        line=raw.rstrip(b"\r\n")
+        if line.startswith(b"data:"):
+            pending.append(line[5:].lstrip(b" "))
+            continue
+        if line or not pending:
+            continue
+        data=b"\n".join(pending)
+        pending=[]
+        if data==b"[DONE]":
+            finished=True
+            break
+        doc=json.loads(data)
+        if not isinstance(doc,dict) or "error" in doc:
+            raise ValueError("Invalid AI stream event")
+        usage=doc.get("usage")
+        if isinstance(usage,dict):
+            n=usage.get("completion_tokens")
+            if type(n) is int and n>=0:
+                tokens=n
+        timing=doc.get("timings")
+        if isinstance(timing,dict):
+            v=timing.get("predicted_per_second")
+            if type(v) in (float,int) and 0<v<100000:
+                speed=v
+        choices=doc.get("choices",[])
+        if not isinstance(choices,list) or len(choices)>1:
+            raise ValueError("Invalid AI stream choices")
+        if not choices:
+            continue
+        choice=choices[0]
+        if not isinstance(choice,dict):
+            raise ValueError("Invalid AI stream choice")
+        delta=choice.get("delta",{})
+        if not isinstance(delta,dict):
+            raise ValueError("Invalid AI stream delta")
+        text=delta.get("content")
+        if isinstance(text,str) and text:
+            pieces.append(text)
+            on_text(text)
+        if choice.get("finish_reason") in ("stop","length"):
+            finished=True
+    if not finished or pending or not "".join(pieces).strip():
+        raise ValueError("Incomplete or empty AI stream")
+    return "".join(pieces),speed,tokens
