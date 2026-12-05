@@ -31,12 +31,14 @@ def palette(c, theme):
             background = -1
         except c.error:
             background = c.COLOR_BLACK
+        if theme=="award-bios":
+            background=c.COLOR_BLUE
         main = {"matrix":c.COLOR_GREEN,"minimal":c.COLOR_WHITE}.get(theme,c.COLOR_CYAN)
         for i, (key, fg, bg) in enumerate((
             ("main",main,background), ("normal",c.COLOR_WHITE,background),
             ("green",c.COLOR_GREEN,background), ("red",c.COLOR_RED,background),
             ("amber",c.COLOR_YELLOW,background), ("gray",c.COLOR_WHITE,background),
-            ("header",c.COLOR_WHITE,c.COLOR_BLUE)),1):
+            ("header",c.COLOR_BLUE,c.COLOR_CYAN) if theme=="award-bios" else ("header",c.COLOR_WHITE,c.COLOR_BLUE)),1):
             if i < c.COLOR_PAIRS:
                 try:
                     c.init_pair(i,fg,bg)
@@ -74,7 +76,10 @@ def init(win,theme):
     except c.error:
         pass
     win.keypad(True)
-    return c,palette(c,theme)
+    pairs=palette(c,theme)
+    if theme=="award-bios" and "normal" in pairs:
+        win.bkgd(" ",pairs["normal"])
+    return c,pairs
 
 def bar(win,y,text,p,c):
     _,w=win.getmaxyx()

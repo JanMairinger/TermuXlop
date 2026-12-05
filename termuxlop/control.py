@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Unified navigation and in-memory server snapshots."""
 import time
-from . import bios, menus, tools, monitor, __version__, data_ui, dashboard_extra
+from . import bios, menus, tools, monitor, __version__, data_ui, dashboard_extra, dashboard_live
 from .docker_ui import fit, panel, clear
 
 def tabs(lang):
@@ -77,7 +77,8 @@ def draw_dashboard(win, lang, profiles, cache, selected, p, c, state=None):
     visible,first,end,columns=dashboard_layout(h,width,len(profiles),selected)
     online=sum(cache.get(monitor.identity(v),{}).get("state")=="ONLINE" for v in profiles)
     checked=sum(monitor.identity(v) in cache for v in profiles)
-    bios.put(win,2,1,fit(f"HOSTS {len(profiles)} | SSH OK {online} | {tr(lang,'CHECKED','OVĚŘENO')} {checked}",width),p.get("main",0)|c.A_BOLD)
+    auto=(str(state.get("auto",0))+"s" if state.get("auto") else "OFF") if state is not None else "OFF"
+    bios.put(win,2,1,fit(f"HOSTS {len(profiles)} | SSH OK {online} | {tr(lang,'CHECKED','OVĚŘENO')} {checked} | AUTO {auto}",width),p.get("main",0)|c.A_BOLD)
     header=("SERVER" if width<45 else fit("SERVER",width-29)+" STATE        CPU  RAM DISK")
     bios.bar(win,3,header,p,c)
     if not profiles:
@@ -132,7 +133,7 @@ def screen(win,lang,theme,username,profiles,cache,state):
             selected=max(0,min(selected,len(profiles)-1))
             state["dashboard_selected"]=selected
             visible=draw_dashboard(win,lang,profiles,cache,selected,p,c,state)
-            bios.bar(win,h-2,menus.tr(lang," R Refresh | Enter Detail | PgUp/PgDn"," R Obnovit | Enter Detail | PgUp/PgDn"),p,c)
+            bios.bar(win,h-2,menus.tr(lang," R Refresh | A Auto | D Docker | Enter Detail"," R Obnovit | A Auto | D Docker | Enter Detail"),p,c)
         else:
             bios.put(win,2,1,username,p.get("normal",0))
             options=groups[tab][1]
@@ -148,12 +149,26 @@ def screen(win,lang,theme,username,profiles,cache,state):
             bios.bar(win,h-2," Enter Open | 0 Exit",p,c)
         bios.bar(win,h-1," ← → Tabs | ↑ ↓ Select | Esc Exit",p,c)
         win.refresh()
+        auto=tab==0 and bool(profiles) and bool(state.get("auto",0))
+        if auto and dashboard_live.due(state,time.monotonic()):
+            return ("refresh",None)
+        win.timeout(250 if auto else -1)
         key=win.getch()
+        if key==-1:
+            continue
         if key in (27,ord("q"),ord("0")):
             return ("action","00")
         if key in (c.KEY_LEFT,c.KEY_RIGHT,9):
             tab=(tab+(-1 if key==c.KEY_LEFT else 1))%len(groups)
             selected=state.get("dashboard_selected",0) if tab==0 else 0
+            continue
+        if key in (ord("a"),ord("A")) and tab==0:
+            dashboard_live.cycle(state)
+            continue
+        if key in (ord("d"),ord("D")) and tab==0:
+            state["docker"]=not state.get("docker",False)
+            if state["docker"] and profiles:
+                return ("refresh",None)
             continue
         if key in (ord("r"),ord("R")) and tab==0:
             return ("refresh",None)
@@ -180,7 +195,7 @@ def show_detail(profile,cache,lang,theme,state=None):
     print(data_ui.pairs(title, monitor.detail_rows(profile,cache.get(key),lang), theme, lang))
     question=menus.tr(lang,"Refresh with interactive SSH? [Y/n]: ","Obnovit přes interaktivní SSH? [A/n]: ")
     if input(question).strip().lower() in ("","y","yes","a","ano"):
-        cache[key]=monitor.probe(profile,interactive=True)
+        cache[key]=monitor.probe(profile,interactive=True,docker=bool(state and state.get("docker")))
         if state is not None:
             dashboard_extra.record(state,[profile],cache)
         clear()
@@ -195,7 +210,12 @@ def choose(data,cache,state,agent=None):
     for key in list(cache):
         if key not in valid:
             del cache[key]
+    histories=state.get("history",{})
+    for key in list(histories):
+        if key not in valid:
+            del histories[key]
     dashboard_extra.key_snapshot(state,agent,profiles)
+    dashboard_live.complete(state)
     while True:
         used,result=bios.run(screen,lang,theme,data["name"],profiles,cache,state)
         if not used:
@@ -206,9 +226,10 @@ def choose(data,cache,state,agent=None):
         if action=="refresh":
             clear()
             print(menus.tr(lang,"Checking SSH profiles (no password prompts)...","Kontroluji SSH profily (bez dotazů na heslo)..."),flush=True)
-            cache.update(monitor.refresh_all(profiles))
+            cache.update(monitor.refresh_all(profiles,docker=state.get("docker",False)))
             dashboard_extra.record(state,profiles,cache)
             dashboard_extra.key_snapshot(state,agent,profiles)
+            dashboard_live.complete(state)
         elif action=="detail":
             show_detail(value,cache,lang,theme,state)
             dashboard_extra.key_snapshot(state,agent,profiles)

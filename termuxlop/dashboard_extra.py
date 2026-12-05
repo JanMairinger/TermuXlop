@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Optional BIOS panels from cached measurements and local SSH key status."""
 import time
-from . import bios, monitor, menus
+from . import bios, monitor, menus, dashboard_live
 from .docker_ui import fit
 
 METRICS = (("cpu_pct","CPU"),("memory_pct","RAM"),("disk_pct","DSK"))
@@ -28,6 +28,7 @@ def record(state,profiles,cache):
         data=cache.get(monitor.identity(profile),{})
         if data.get("checked") is not None:
             events.append((stamp(data),profile["name"],data.get("state","UNKNOWN")))
+            dashboard_live.record(state,monitor.identity(profile),data)
     del events[:-40]
 
 def key_snapshot(state,agent,profiles):
@@ -103,6 +104,34 @@ def draw(win,start,lang,profiles,cache,state,p,c):
             status=data.get("state","NOT CHECKED")
             line(f"{profile['name']} | SSH {status} | KEY {key} | {stamp(data)}",
                  "green" if status=="ONLINE" and key=="UNLOCKED" else "amber" if status!="ONLINE" else "normal")
+    if end-y>=n+1:
+        heading("CPU / RAM HISTORY (samples)","HISTORIE CPU / RAM (vzorky)")
+        for profile in profiles:
+            samples=state.get("history",{}).get(monitor.identity(profile),[])
+            name=fit(profile["name"],min(15,max(6,width//4)))
+            span=max(1,(width-len(name)-12)//2)
+            line(name+" CPU "+dashboard_live.spark(samples,"cpu_pct",span)+" RAM "+dashboard_live.spark(samples,"memory_pct",span),"main")
+    if end-y>=n+1:
+        heading("DOCKER STATUS (D toggles)","DOCKER STAV (D přepíná)")
+        for profile in profiles:
+            data=cache.get(monitor.identity(profile),{})
+            counts=data.get("docker_counts") if state.get("docker") else None
+            if counts is None:
+                status="N/A" if state.get("docker") else "OFF"
+                line(profile["name"]+" | "+status,"gray")
+            else:
+                total,run,stop,other,bad=counts
+                line(f"{profile['name']} | ALL {total} RUN {run} STOP {stop} OTHER {other} BAD {bad}",
+                     "red" if bad else "green")
+    if end-y>=n+1:
+        heading("NETWORK / CPU SENSORS","SÍŤ / TEPLOTA CPU")
+        for profile in profiles:
+            ident=monitor.identity(profile)
+            data=cache.get(ident,{})
+            rx,tx=dashboard_live.rates(state.get("history",{}).get(ident,[]))
+            temp=data.get("cpu_temp_c")
+            temp_label=f"{temp:.1f} C" if temp is not None else "N/A"
+            line(f"{profile['name']} | RX {dashboard_live.rate_label(rx)} TX {dashboard_live.rate_label(tx)} | CPU {temp_label}","main")
     if end-y>=3:
         heading("EVENT LOG / SESSION","UDÁLOSTI / RELACE")
         events=state.get("events",[])

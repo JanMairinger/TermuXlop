@@ -28,18 +28,40 @@ first=$(cpu)
 sleep 1
 second=$(cpu)
 emit cpu "$first $second"
+emit network "$(awk -F: 'NR>2 {gsub(/[[:space:]]/,"",$1); if($1!="lo"){sub(/^[[:space:]]+/,"",$2); split($2,a,/[[:space:]]+/); if(NF==2){rx+=a[1];tx+=a[9];n++}}} END{if(n)printf "%.0f %.0f",rx,tx}' /proc/net/dev 2>/dev/null)"
+emit cpu_temp "$( { for z in /sys/class/thermal/thermal_zone*; do
+  [ -r "$z/type" ] && [ -r "$z/temp" ] || continue
+  case "$(cat "$z/type" 2>/dev/null)" in
+    x86_pkg_temp|cpu-thermal|cpu_thermal|cpu[0-9]-thermal) cat "$z/temp" 2>/dev/null ;;
+  esac
+done
+for h in /sys/class/hwmon/hwmon*; do
+  [ -r "$h/name" ] || continue
+  case "$(cat "$h/name" 2>/dev/null)" in
+    coretemp|k10temp|zenpower)
+      for f in "$h"/temp*_input; do [ -r "$f" ] && cat "$f" 2>/dev/null; done ;;
+  esac
+done; } | awk '/^-?[0-9]+$/ && $1>=-40000 && $1<=150000 {if(!n || $1>max)max=$1;n++} END{if(n)printf "%d",max}' )"
 emit done 1
 '''
-FIELDS = frozenset(("host","kernel","arch","os","cores","uptime","load","memory","swap","disk","cpu","done"))
+DOCKER_SCRIPT = r'''
+if command -v docker >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+    if output=$(timeout 3 docker ps -a --format '{{.State}}|{{.Status}}' 2>/dev/null); then
+        emit docker "$(printf '%s\n' "$output" | awk -F'|' 'NF>=2 {total++;if($1=="running")run++;else if($1=="exited" || $1=="dead")stop++;else other++;if($2 ~ /\(unhealthy\)/)bad++} END{printf "%d %d %d %d %d",total,run,stop,other,bad}')"
+    fi
+fi
+'''
+FIELDS = frozenset(("host","kernel","arch","os","cores","uptime","load","memory","swap","disk","cpu","network","cpu_temp","docker","done"))
 
-def args(profile, interactive=False):
+def args(profile, interactive=False, docker=False):
     base = tools.ssh_args(profile)
     options = ["-T", "-o", "ConnectTimeout=6", "-o", "ConnectionAttempts=1",
                "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
                "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes"]
     if not interactive:
         options += ["-o","BatchMode=yes","-o","StrictHostKeyChecking=yes"]
-    return base[:1]+options+base[1:]+[shlex.join(["sh","-c",SCRIPT])]
+    script=SCRIPT.replace("emit done 1",DOCKER_SCRIPT+"\nemit done 1") if docker else SCRIPT
+    return base[:1]+options+base[1:]+[shlex.join(["sh","-c",script])]
 
 def numbers(raw, length):
     try:
@@ -81,33 +103,43 @@ def parse(output):
     result["disk_pct"]=percent(v[1],v[1]+v[2]) if v else None
     v=numbers(fields.get("cpu"),4)
     result["cpu_pct"]=percent((v[2]-v[0])-(v[3]-v[1]),v[2]-v[0]) if v and v[3]>=v[1] else None
+    net=numbers(fields.get("network"),2)
+    result["network_rx"],result["network_tx"]=net if net else (None,None)
+    try:
+        temp=int(fields.get("cpu_temp",""))
+        result["cpu_temp_c"]=temp/1000 if -40000<=temp<=150000 else None
+    except ValueError:
+        result["cpu_temp_c"]=None
+    d=numbers(fields.get("docker"),5)
+    result["docker_counts"]=tuple(d) if d and d[0]==sum(d[1:4]) and d[4]<=d[0] else None
     return result
 
 def identity(profile):
     p=tools.ssh_profile(profile)
     return (p["name"],p["host"],p["user"],p["port"],p["key"])
 
-def probe(profile, interactive=False):
+def probe(profile, interactive=False, docker=False):
     checked=time.time()
+    started=time.monotonic()
     try:
         if not shutil.which("ssh"):
             raise OSError("OpenSSH is not installed")
-        proc=subprocess.run(args(profile,interactive), stdin=None if interactive else subprocess.DEVNULL,
+        proc=subprocess.run(args(profile,interactive,docker), stdin=None if interactive else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=None if interactive else subprocess.PIPE,
                             text=True, errors="replace", timeout=None if interactive else 15, check=False)
         if proc.returncode:
             err=proc.stderr or ""
             reason="AUTH" if ("Permission denied" in err or "Host key verification failed" in err) else "SSH ERROR"
             return {"state":reason,"checked":checked,"error":cells(err.strip())[:300] or f"SSH exit {proc.returncode}"}
-        return dict(parse(proc.stdout),state="ONLINE",checked=time.time())
+        return dict(parse(proc.stdout),state="ONLINE",checked=time.time(),check_ms=round((time.monotonic()-started)*1000),docker_requested=docker)
     except subprocess.TimeoutExpired:
         return {"state":"TIMEOUT","checked":checked,"error":"SSH timeout"}
     except (OSError,ValueError) as exc:
         return {"state":"ERROR","checked":checked,"error":cells(str(exc))[:300]}
 
-def refresh_all(profiles):
+def refresh_all(profiles,docker=False):
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        results=pool.map(probe,profiles)
+        results=pool.map((lambda p:probe(p,docker=True)) if docker else probe,profiles)
         return {identity(p):r for p,r in zip(profiles,results)}
 
 def pct(value):
@@ -170,4 +202,10 @@ def detail_rows(profile,data,lang="en"):
         if key!="cpu":
             rows.append((label+" "+t("used / total","využito / celkem"),gib(data.get(key+"_used"))+" / "+gib(data.get(key+"_total"))))
     rows.append((t("Root available","Volno na /"),gib(data.get("disk_free"))))
+    rows.append((t("CPU temperature","Teplota CPU"),str(data["cpu_temp_c"])+" °C" if data.get("cpu_temp_c") is not None else "N/A"))
+    rows.append((t("SSH check duration","Délka SSH kontroly"),str(data["check_ms"])+" ms" if data.get("check_ms") is not None else "N/A"))
+    for key,label in (("network_rx","RX"),("network_tx","TX")):
+        rows.append((label+" total",str(data[key])+" B" if data.get(key) is not None else "N/A"))
+    if data.get("docker_counts") is not None:
+        rows.extend(zip(("Docker total","Docker running","Docker stopped","Docker other","Docker unhealthy"),data["docker_counts"]))
     return rows
