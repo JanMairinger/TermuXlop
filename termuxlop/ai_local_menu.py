@@ -25,12 +25,13 @@ def start(runtime,lang,theme):
     threads=min(4,os.cpu_count() or 1)
     print(data_ui.pairs("LOCAL AI CONFIG",[
         ("Model",row[0]),("Threads",threads),("Context",2048),("Bind","127.0.0.1"),
-        ("API","Private session / random port")],theme,lang))
+        ("API","Private session / random port"),("Mode","DIRECT / NO THINKING REQUESTED")],theme,lang))
     if input(tr(lang,"Start model? [y/N]: ","Spustit model? [a/N]: ")).strip().lower() not in (("a","ano") if lang=="cs" else ("y","yes")):
         return
     print(tr(lang,"Loading model...","Načítám model..."),flush=True)
     runtime.start(row[1],threads=threads,context=2048)
     print(tr(lang,"Local AI ready.","Lokální AI připravena."))
+    print("Reasoning: "+(" ".join(runtime.reasoning_flags) if runtime.reasoning_flags else "CLI flag not available; request-level off"))
 
 def menu(lang,theme,cache,state):
     tr=menus.tr

@@ -3,6 +3,7 @@
 import http.client
 import json
 import os
+import re
 import secrets
 import socket
 import stat
@@ -45,6 +46,22 @@ def command(engine,model,port,keyfile,threads,context):
             "--api-key-file",str(keyfile),"--alias",ALIAS,"-t",str(threads),
             "-c",str(context),"-ngl","0","--parallel","1"]
 
+
+
+def reasoning_args(engine):
+    """Detect supported CLI flags; older builds still run normally."""
+    try:
+        result=subprocess.run([str(engine),"--help"],stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace",timeout=5,check=False)
+        help_text=result.stdout or ""
+    except (OSError,subprocess.TimeoutExpired):
+        return []
+    if re.search(r"(?<![\w-])--reasoning\s",help_text):
+        return ["--reasoning","off"]
+    if "--reasoning-budget" in help_text:
+        return ["--reasoning-budget","0"]
+    return []
+
 class Runtime:
     def __init__(self):
         self.process=None
@@ -53,6 +70,7 @@ class Runtime:
         self.port=None
         self.model=None
         self.last_error=None
+        self.reasoning_flags=[]
 
     def __enter__(self):
         return self
@@ -110,7 +128,8 @@ class Runtime:
             with os.fdopen(fd,"w") as handle:
                 handle.write(self.token+"\n")
             self.port=free_port()
-            args=command(engine,model,self.port,keyfile,threads,context)
+            self.reasoning_flags=reasoning_args(engine)
+            args=command(engine,model,self.port,keyfile,threads,context)+self.reasoning_flags
             # Ignore inherited llama.cpp flags, especially bind/API/tool options.
             env={k:v for k,v in os.environ.items() if not k.startswith("LLAMA_")}
             # No user or model text goes to shell; logs are not persisted.
@@ -159,6 +178,7 @@ class Runtime:
                 self.temp.cleanup()
                 self.temp=None
             self.token=self.port=self.model=None
+            self.reasoning_flags=[]
 
     def rss(self):
         if not self.running:
@@ -176,7 +196,8 @@ class Runtime:
         if not isinstance(prompt,str) or not 1<=len(prompt)<=3000:
             raise ValueError("Prompt must contain 1–3000 characters")
         payload={"model":ALIAS,"messages":[{"role":"user","content":prompt}],
-                 "temperature":0.0 if schema else 0.4,"max_tokens":max_tokens,"stream":False}
+                 "temperature":0.0 if schema else 0.4,"max_tokens":max_tokens,"stream":False,
+                 "chat_template_kwargs":{"enable_thinking":False}}
         if schema:
             payload["response_format"]={"type":"json_object","schema":schema}
         start=time.monotonic()
