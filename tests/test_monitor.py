@@ -2,6 +2,7 @@
 import unittest
 from unittest.mock import patch
 import subprocess
+import sys
 from termuxlop import monitor, control
 
 P=dict(name="Example",host="example.org",user="alice",port=22,key="")
@@ -45,7 +46,7 @@ class MonitorTests(unittest.TestCase):
         self.assertNotIn("sudo",batch[-1])
 
     @patch("termuxlop.monitor.shutil.which",return_value="/bin/ssh")
-    @patch("termuxlop.monitor.subprocess.run")
+    @patch("termuxlop.monitor.capture_metrics")
     def test_probe(self,run,which):
         run.return_value=subprocess.CompletedProcess([],0,DATA,"")
         self.assertEqual(monitor.probe(P)["state"],"ONLINE")
@@ -53,6 +54,25 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(monitor.probe(P)["state"],"AUTH")
         run.side_effect=subprocess.TimeoutExpired("ssh",15)
         self.assertEqual(monitor.probe(P)["state"],"TIMEOUT")
+
+    def test_capture_small_output(self):
+        result = monitor.capture_metrics([sys.executable, "-c",
+            "import sys; print('ok'); print('diagnostic', file=sys.stderr)"])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "ok\n")
+        self.assertEqual(result.stderr, "diagnostic\n")
+
+    def test_capture_limits(self):
+        for stream in ("stdout", "stderr"):
+            with self.subTest(stream=stream), patch.object(monitor, "OUTPUT_LIMIT", 128):
+                with self.assertRaisesRegex(ValueError, "exceeds limit"):
+                    monitor.capture_metrics([sys.executable, "-c",
+                        "import sys; sys." + stream + ".write('x'*8192)"])
+
+    def test_interactive_stdout_limit(self):
+        with patch.object(monitor, "OUTPUT_LIMIT", 128):
+            with self.assertRaisesRegex(ValueError, "exceeds limit"):
+                monitor.capture_metrics([sys.executable, "-c", "print('x'*8192)"], True)
 
     def test_no_fake_metrics(self):
         self.assertIn("N/A",control.metric_row(P,{},65))
