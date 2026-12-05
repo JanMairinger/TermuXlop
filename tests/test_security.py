@@ -44,6 +44,7 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777,0o600)
             self.assertEqual(path.parent.stat().st_mode & 0o777,0o700)
 
+    @unittest.skipUnless(hasattr(os, "link"), "os.link unavailable on this Python platform")
     def test_hardlink_rejected(self):
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/"settings.json"
@@ -51,6 +52,33 @@ class SecurityTests(unittest.TestCase):
             os.link(path,Path(root)/"other")
             with self.assertRaises(ValueError):
                 config.load(path)
+            with self.assertRaises(ValueError):
+                config.save(config.DEFAULT,path)
+
+    def test_hardlink_metadata_rejected(self):
+        # Exercise the actual read/write guards even on Android builds
+        # where Python cannot create a hard link.
+        import stat
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as root:
+            path=Path(root)/"settings.json"
+            config.save(config.DEFAULT,path)
+            before=path.read_bytes()
+            real_fstat=os.fstat
+            def linked(info):
+                return SimpleNamespace(st_mode=info.st_mode, st_uid=info.st_uid,
+                                       st_nlink=2, st_size=info.st_size)
+            def fake_fstat(fd):
+                info=real_fstat(fd)
+                return linked(info) if stat.S_ISREG(info.st_mode) else info
+            with patch("termuxlop.config.os.fstat",side_effect=fake_fstat):
+                with self.assertRaisesRegex(ValueError,"regular, privately owned"):
+                    config.load(path)
+            info=linked(path.lstat())
+            with patch.object(Path,"lstat",return_value=info):
+                with self.assertRaisesRegex(ValueError,"unsafe configuration"):
+                    config.save(config.DEFAULT,path)
+            self.assertEqual(path.read_bytes(),before)
 
     def test_secrets(self):
         for command in ("curl --token "+"example-value",
