@@ -56,6 +56,59 @@ class SecureAccessTests(unittest.TestCase):
             access.generate("test")
         self.assertEqual(target.read_text(), "unchanged")
 
+    def test_generate_without_hardlink_support(self):
+        def generate_staged(args, **kwargs):
+            staged = Path(args[args.index("-f") + 1])
+            staged.write_bytes(fake_container(b"aes256-ctr", b"bcrypt"))
+            staged.chmod(0o600)
+            access.public_path(staged).write_bytes(b"test public data\n")
+            return Mock(returncode=0)
+
+        with patch.object(access, "require_program"), \
+             patch.object(access, "tty_env", return_value={}), \
+             patch.object(access.os, "link", side_effect=AttributeError("unsupported"), create=True), \
+             patch.object(access.subprocess, "run", side_effect=generate_staged):
+            path = access.generate("test")
+        self.assertTrue(access.encrypted(path))
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(access.public_path(path).stat().st_mode & 0o777, 0o600)
+        self.assertEqual(access.names(), ["test"])
+
+    def test_publication_refuses_existing_file_and_dangling_symlink(self):
+        root = access.prepare_root()
+        source = root / "source"
+        source.write_bytes(b"new")
+        source.chmod(0o600)
+        destination = root / "destination"
+        destination.write_bytes(b"original")
+        with self.assertRaises(FileExistsError):
+            access.publish_exclusive(source, destination)
+        self.assertEqual(destination.read_bytes(), b"original")
+        destination.unlink()
+        destination.symlink_to(root / "absent")
+        with self.assertRaises(FileExistsError):
+            access.publish_exclusive(source, destination)
+        self.assertTrue(destination.is_symlink())
+        self.assertFalse((root / "absent").exists())
+
+    def test_generation_rolls_back_only_new_public_file(self):
+        def generate_staged(args, **kwargs):
+            staged = Path(args[args.index("-f") + 1])
+            staged.write_bytes(fake_container(b"aes256-ctr", b"bcrypt"))
+            staged.chmod(0o600)
+            access.public_path(staged).write_bytes(b"test public data\n")
+            # Simulate another creator reserving the private path meanwhile.
+            access.key_path("test").write_bytes(b"existing")
+            return Mock(returncode=0)
+
+        with patch.object(access, "require_program"), \
+             patch.object(access, "tty_env", return_value={}), \
+             patch.object(access.subprocess, "run", side_effect=generate_staged):
+            with self.assertRaises(FileExistsError):
+                access.generate("test")
+        self.assertEqual(access.key_path("test").read_bytes(), b"existing")
+        self.assertFalse(access.public_path(access.key_path("test")).exists())
+
     def test_managed_ssh_options(self):
         profile = dict(name="Test", host="example.test", port=22, user="user",
                        key=str(access.key_path("test")))
