@@ -186,7 +186,7 @@ def interactive(data, agent):
             key_menu.menu(agent,lang,theme)
             continue
         elif choice == "12":
-            ai_menu.menu(lang,theme)
+            ai_menu.menu(lang,theme,cache,navigation)
             continue
         else:
             print(words["invalid"])

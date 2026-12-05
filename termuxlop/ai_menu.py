@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """BIOS AI inventory. All network checks are explicit."""
 from pathlib import Path
-from . import ai_models as models, bios, data_ui, menus, tools
+from . import ai_models as models, bios, data_ui, menus, tools, ai_local_menu
 
 def kind_choice(lang):
     value=input("1 Ollama | 2 llama.cpp / OpenAI-compatible | 0 Back: ").strip()
@@ -87,17 +87,20 @@ def endpoints(lang,theme):
             del rows[i]
             models.write_endpoints(rows)
 
-def menu(lang,theme):
+def menu(lang,theme,cache=None,state=None):
+    cache={} if cache is None else cache
+    state={} if state is None else state
     tr=menus.tr
     choices=[("1",tr(lang,"Local GGUF files and engines","Místní GGUF modely a enginy")),
              ("2",tr(lang,"Local model API","Místní modelové API")),
              ("3",tr(lang,"Remote model API via SSH","Vzdálené modely přes SSH")),
              ("4",tr(lang,"Direct API profiles / VPN / HTTPS","Přímá API připojení / VPN / HTTPS")),
+             ("5",tr(lang,"Local AI Runtime / Commander","Místní AI Runtime / Commander")),
              ("0",tr(lang,"Back","Zpět"))]
     while True:
         used,choice=bios.choose("AI MODEL MANAGER",choices,theme,
-            tr(lang,"READ ONLY | No inference, downloads or stored API tokens",
-                    "POUZE ČTENÍ | Bez inference, stahování a ukládání API klíčů"))
+            tr(lang,"Local inference | Read-only tools | No cloud fallback",
+                    "Lokální inference | Nástroje pouze pro čtení | Bez cloudu"))
         if not used:
             menus.heading("AI MODEL MANAGER",theme)
             for number,label in choices:
@@ -106,6 +109,9 @@ def menu(lang,theme):
             choice=input("> ").strip()
         if choice in ("","0","00"):
             return
+        if choice=="5":
+            ai_local_menu.menu(lang,theme,cache,state)
+            continue
         action={"1":local_files,"2":local_api,"3":ssh_api,"4":endpoints}.get(choice)
         if action:
             try:
