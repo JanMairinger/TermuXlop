@@ -2,6 +2,8 @@
 """Read-only Linux metrics over user-owned SSH profiles; no server agent."""
 import concurrent.futures
 import math
+import os
+import selectors
 import shlex
 import shutil
 import subprocess
@@ -118,15 +120,55 @@ def identity(profile):
     p=tools.ssh_profile(profile)
     return (p["name"],p["host"],p["user"],p["port"],p["key"])
 
+# Each captured stream is bounded independently; interactive stderr stays on the terminal.
+OUTPUT_LIMIT = 64 * 1024
+BATCH_TIMEOUT = 15
+
+def capture_metrics(command, interactive=False):
+    timeout = None if interactive else BATCH_TIMEOUT
+    deadline = None if timeout is None else time.monotonic() + timeout
+    with subprocess.Popen(command, stdin=None if interactive else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE,
+                          stderr=None if interactive else subprocess.PIPE) as proc:
+        buffers = {"stdout": bytearray(), "stderr": bytearray()}
+        try:
+            with selectors.DefaultSelector() as selector:
+                selector.register(proc.stdout, selectors.EVENT_READ, "stdout")
+                if proc.stderr is not None:
+                    selector.register(proc.stderr, selectors.EVENT_READ, "stderr")
+                while selector.get_map():
+                    remaining = None if deadline is None else deadline - time.monotonic()
+                    if remaining is not None and remaining <= 0:
+                        raise subprocess.TimeoutExpired(command, timeout)
+                    events = selector.select(remaining)
+                    if not events:
+                        raise subprocess.TimeoutExpired(command, timeout)
+                    for key, _ in events:
+                        chunk = os.read(key.fd, 4096)
+                        if not chunk:
+                            selector.unregister(key.fileobj)
+                            continue
+                        buf = buffers[key.data]
+                        if len(buf) + len(chunk) > OUTPUT_LIMIT:
+                            raise ValueError("SSH monitoring output exceeds limit")
+                        buf.extend(chunk)
+            remaining = None if deadline is None else max(0, deadline - time.monotonic())
+            code = proc.wait(timeout=remaining)
+        except BaseException:
+            proc.kill()
+            proc.wait()
+            raise
+        return subprocess.CompletedProcess(command, code,
+            buffers["stdout"].decode("utf-8", "replace"),
+            buffers["stderr"].decode("utf-8", "replace"))
+
 def probe(profile, interactive=False, docker=False):
     checked=time.time()
     started=time.monotonic()
     try:
         if not shutil.which("ssh"):
             raise OSError("OpenSSH is not installed")
-        proc=subprocess.run(args(profile,interactive,docker), stdin=None if interactive else subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=None if interactive else subprocess.PIPE,
-                            text=True, errors="replace", timeout=None if interactive else 15, check=False)
+        proc=capture_metrics(args(profile,interactive,docker), interactive)
         if proc.returncode:
             err=proc.stderr or ""
             reason="AUTH" if ("Permission denied" in err or "Host key verification failed" in err) else "SSH ERROR"
