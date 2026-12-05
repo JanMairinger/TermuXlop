@@ -59,7 +59,8 @@ class MonitorTests(unittest.TestCase):
         self.assertIn("NOT CHECKED",control.metric_row(P,{},65))
 
     def test_tabs(self):
-        self.assertEqual(len(control.tabs("cs")),5)
+        self.assertEqual(len(control.tabs("cs")),6)
+        self.assertIn(("12","Správce AI modelů"),dict(control.tabs("cs"))["AI"])
 
     def test_refresh(self):
         with patch("termuxlop.monitor.probe",return_value={"state":"ONLINE"}):
