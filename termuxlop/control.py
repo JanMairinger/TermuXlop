@@ -3,7 +3,7 @@
 import time
 from . import bios, menus, tools, monitor, __version__
 from .docker_ui import fit, panel, clear
-from .banner import LOGO, LOGO_WIDTH
+from .banner import logo_rows
 
 def tabs(lang):
     tr=menus.tr
@@ -44,19 +44,24 @@ def screen(win,lang,theme,username,profiles,cache,state):
         bios.put(win,2,1,username,p.get("normal",0))
         state["tab"]=tab
         if tab==0:
+            rows = logo_rows(width, max_rows=max(0, h - 17))
+            offset = 0
+            if len(rows) > 1:
+                bios.draw_logo(win, 3, rows, p, c)
+                offset = len(rows) + 1
             online=sum(cache.get(monitor.identity(v),{}).get("state")=="ONLINE" for v in profiles)
             checked=sum(monitor.identity(v) in cache for v in profiles)
-            bios.put(win,3,1,f"HOSTS {len(profiles)} | SSH OK {online} | CHECKED {checked}",p.get("main",0)|c.A_BOLD)
+            bios.put(win,3+offset,1,f"HOSTS {len(profiles)} | SSH OK {online} | CHECKED {checked}",p.get("main",0)|c.A_BOLD)
             header=("SERVER" if width<45 else fit("SERVER",width-29)+" STATE        CPU  RAM DISK")
-            bios.bar(win,4,header,p,c)
-            visible=max(1,h-12)
+            bios.bar(win,4+offset,header,p,c)
+            visible=max(1,h-12-offset)
             selected=max(0,min(selected,len(profiles)-1))
             first=(selected//visible)*visible
-            for y,profile in enumerate(profiles[first:first+visible],5):
+            for y,profile in enumerate(profiles[first:first+visible],5+offset):
                 data=cache.get(monitor.identity(profile),{})
                 kind="green" if data.get("state")=="ONLINE" else "amber" if data else "gray"
                 attr=p.get(kind,0)
-                if first+y-5==selected:
+                if first+y-5-offset==selected:
                     attr|=c.A_REVERSE|c.A_BOLD
                 bios.put(win,y,1,fit(metric_row(profile,data,width),width),attr)
             if profiles:
@@ -69,7 +74,7 @@ def screen(win,lang,theme,username,profiles,cache,state):
                 bios.put(win,h-3,1,"Uptime: "+monitor.duration(data.get("uptime"))+
                          (" | "+time.strftime("%H:%M:%S",time.localtime(data["checked"])) if data.get("checked") else ""))
             else:
-                bios.put(win,6,1,menus.tr(lang,"Add your first SSH profile in Servers.","Přidej první SSH profil v Servery."))
+                bios.put(win,6+offset,1,menus.tr(lang,"Add your first SSH profile in Servers.","Přidej první SSH profil v Servery."))
             bios.bar(win,h-2," R Refresh all | Enter Probe / Detail",p,c)
         else:
             options=groups[tab][1]
