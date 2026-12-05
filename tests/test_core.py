@@ -27,18 +27,21 @@ class CoreTests(unittest.TestCase):
         with patch.dict("os.environ", {"NO_COLOR": "1"}):
             self.assertIn("TERMUXLOP", render(width=30))
             self.assertIn("01010100 01011000", render(width=40))
-            self.assertEqual(len(logo_rows(40)), 17)
-            self.assertEqual(len(logo_rows(80)), 9)
+            self.assertEqual(len(logo_rows(40)), 13)
+            self.assertEqual(len(logo_rows(80)), 13)
+            self.assertEqual(len(logo_rows(120)), 7)
+            self.assertEqual(len(logo_rows(68)), 13)
+            self.assertIn("0101010101  0101010101", render(width=68))
             self.assertEqual(len(logo_rows(40, max_rows=10)), 1)
             self.assertEqual(logo_rows(80, max_rows=0), ())
             lines = render(width=LOGO_WIDTH+4).splitlines()
             self.assertTrue(all(len(line) <= LOGO_WIDTH+4 for line in lines))
             self.assertIn("XLOP.cz", render(width=80))
-            for width in range(1, 101):
+            for width in range(1, 151):
                 for theme in ("ice-blue", "matrix", "minimal"):
                     self.assertTrue(all(len(line) <= width
                                         for line in render(theme, width).splitlines()))
-                for height in (0, 1, 8, 9, 16, 17, 24):
+                for height in (0, 1, 6, 7, 12, 13, 24):
                     rows = logo_rows(width, max_rows=height)
                     self.assertLessEqual(len(rows), height)
                     self.assertTrue(all(sum(len(text) for text, _ in row) <= width
