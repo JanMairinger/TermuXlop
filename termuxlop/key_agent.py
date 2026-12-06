@@ -34,23 +34,57 @@ def key_path(profile):
         return None
     return Path(value).expanduser().absolute()
 
-def fingerprint(path):
-    if path is None:
-        return None
-    for candidate in (Path(str(path)+".pub"), path):
-        code, output = capture(["ssh-keygen","-l","-E","sha256","-f",str(candidate)])
-        values = fingerprints(output)
-        if code == 0 and len(values)==1:
-            return next(iter(values))
-    return None
+def _private_info(info):
+    if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+            or info.st_nlink != 1 or info.st_mode & 0o077
+            or info.st_size > 65536):
+        raise ValueError("Identity must be a regular, privately owned file with mode 0600 or stricter")
+
 
 def private_key(path):
     if path is None:
         raise ValueError("No explicit identity file")
-    info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise ValueError("Identity must be a regular, privately owned file with mode 0600 or stricter")
+    _private_info(path.lstat())
     return path
+
+
+def fingerprint(path):
+    if path is None:
+        return None
+    # OpenSSH may prefer an adjacent .pub to a private file passed by name.
+    # An inherited fd has no adjacent .pub, and reads only the validated file.
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as key:
+            _private_info(os.fstat(key.fileno()))
+            proc = subprocess.run(
+                ["ssh-keygen", "-l", "-E", "sha256", "-f", "/proc/self/fd/0"],
+                stdin=key, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, errors="replace", timeout=4, check=False)
+        found = fingerprints(proc.stdout)
+        if proc.returncode == 0 and len(found) == 1:
+            return next(iter(found))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+_ACTIVE = None
+
+
+def ssh_options(path, agent=None):
+    """Select the private socket for this SSH command, not the process environment."""
+    from .secure_access import is_managed
+
+    managed = is_managed(path)
+    agent = agent if agent is not None else _ACTIVE
+    if not managed and (agent is None or path not in agent.private_paths):
+        return []
+    socket = agent.active_socket() if agent is not None else None
+    options = ["-o", "IdentitiesOnly=yes", "-o", "AddKeysToAgent=no",
+               "-o", "IdentityAgent=" + (socket or "none")]
+    return ["-F", "/dev/null", *options] if managed else options
+
 
 class Agent:
     def __init__(self):
@@ -58,7 +92,7 @@ class Agent:
         self.process = None
         self.directory = None
         self.socket = None
-        self.original = None
+        self.private_paths = set()
 
     @property
     def owned(self):
@@ -68,38 +102,56 @@ class Agent:
         code, out = capture(["ssh-add","-l","-E","sha256"],env)
         return (code in (0,1), fingerprints(out))
 
-    def __enter__(self):
-        # A missing agent is not fatal: interactive SSH still works.
-        if not self.identities()[0]:
+    def active_socket(self):
+        if self.process is not None and self.process.poll() is None and self.socket:
             try:
-                self.start()
-            except (OSError, ValueError):
+                info = Path(self.socket).lstat()
+                if stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid():
+                    return self.socket
+            except OSError:
                 pass
+        return None
+
+    def env(self):
+        socket = self.active_socket()
+        if not socket:
+            raise ValueError("Private SSH agent is unavailable")
+        env = dict(os.environ, SSH_AUTH_SOCK=socket, SSH_ASKPASS_REQUIRE="never")
+        env.pop("SSH_AGENT_PID", None)
+        return env
+
+    def __enter__(self):
+        global _ACTIVE
+        if _ACTIVE is not None:
+            raise RuntimeError("An SSH key manager is already active")
+        _ACTIVE = self
         return self
 
     def __exit__(self, *exc):
-        self.close()
+        global _ACTIVE
+        try:
+            self.close()
+        finally:
+            _ACTIVE = None
 
     def start(self):
-        if self.owned and self.identities()[0]:
+        if self.active_socket() and self.identities(self.env())[0]:
             return
-        if self.owned:
-            self.close()
-        self.original = {k:os.environ.get(k) for k in ("SSH_AUTH_SOCK","SSH_AGENT_PID")}
+        self.close()
         try:
             self.directory = tempfile.TemporaryDirectory(prefix="txa-")
-            self.socket = str(Path(self.directory.name)/"s")
+            self.socket = str(Path(self.directory.name) / "s")
+            if not re.fullmatch(r"/[A-Za-z0-9_./-]+", self.socket) or len(os.fsencode(self.socket)) > 100:
+                raise ValueError("Unsupported private SSH agent socket path")
             self.process = subprocess.Popen(
-                ["ssh-agent","-D","-a",self.socket,"-t","900"],
+                ["ssh-agent", "-D", "-a", self.socket, "-t", "900"],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL)
-            env=dict(os.environ,SSH_AUTH_SOCK=self.socket,SSH_AGENT_PID=str(self.process.pid))
-            deadline=time.monotonic()+3
-            while time.monotonic()<deadline:
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
                 if self.process.poll() is not None:
                     break
-                if Path(self.socket).exists() and self.identities(env)[0]:
-                    os.environ.update(SSH_AUTH_SOCK=self.socket,SSH_AGENT_PID=str(self.process.pid))
+                if self.active_socket() and self.identities(self.env())[0]:
                     return
                 time.sleep(0.05)
             raise OSError("Private SSH agent unavailable")
@@ -109,7 +161,7 @@ class Agent:
 
     def close(self):
         # Never kill an agent inherited from the shell; only our Popen child.
-        process,self.process=self.process,None
+        process, self.process = self.process, None
         try:
             if process is not None:
                 if process.poll() is None:
@@ -122,17 +174,10 @@ class Agent:
                 else:
                     process.wait()
         finally:
-            if self.original is not None:
-                for key,value in self.original.items():
-                    if value is None:
-                        os.environ.pop(key,None)
-                    else:
-                        os.environ[key]=value
-                self.original=None
             if self.directory is not None:
                 self.directory.cleanup()
-                self.directory=None
-            self.socket=None
+                self.directory = None
+            self.socket = None
 
     def set_lifetime(self, minutes):
         if isinstance(minutes,bool) or minutes not in LIFETIMES:
@@ -140,64 +185,93 @@ class Agent:
         self.minutes=minutes
 
     def status(self, profiles):
-        available, loaded=self.identities()
-        rows=[]
-        for i,p in enumerate(profiles,1):
-            path=key_path(p)
-            fp=fingerprint(path) if available and path else None
-            if not path:
-                state="NO KEY"
-            elif not available:
-                state="NO AGENT"
-            elif fp is None:
-                state="UNKNOWN"
-            elif fp in loaded:
-                state="UNLOCKED"
-            else:
-                state="LOCKED"
-            rows.append((i,p["name"],state))
-        return available, rows
+        from .secure_access import is_managed
 
-    def _ensure_owned(self):
-        if not self.owned or not self.identities()[0]:
-            self.start()
+        external = self.identities()
+        local = self.identities(self.env()) if self.active_socket() else (False, set())
+        rows = []
+        for i, profile in enumerate(profiles, 1):
+            path = key_path(profile)
+            available, loaded = local if path and (is_managed(path) or path in self.private_paths) else external
+            fp = fingerprint(path) if available and path else None
+            if not path:
+                state = "NO KEY"
+            elif not available:
+                state = "NO AGENT"
+            elif fp is None:
+                state = "UNKNOWN"
+            elif fp in loaded:
+                state = "UNLOCKED"
+            else:
+                state = "LOCKED"
+            rows.append((i, profile["name"], state))
+        return local[0] or external[0], rows
 
     def unlock(self, profiles):
-        paths=[]
-        for profile in profiles:
-            path=key_path(profile)
-            if path is not None and path not in paths:
-                paths.append(path)
+        from .secure_access import is_managed, keypair
+
+        paths = list(dict.fromkeys(path for p in profiles if (path := key_path(p)) is not None))
         if not paths:
             raise ValueError("No configured identity files")
-        # Validate before switching away from any inherited agent.
-        paths=[private_key(p) for p in paths]
-        available,loaded=self.identities()
-        if available and all(fingerprint(p) in loaded for p in paths):
-            return True
-        self._ensure_owned()
-        _,loaded=self.identities()
-        ok=True
+        # Validate all inputs before changing agent state.
+        paths = [keypair(p.name) if is_managed(p) else private_key(p) for p in paths]
+        _, external = self.identities()
+        ok = True
         for path in paths:
-            fp=fingerprint(path)
-            if fp is not None and fp in loaded:
+            fp = fingerprint(path)
+            if not is_managed(path) and path not in self.private_paths and fp and fp in external:
                 continue
-            # OpenSSH owns the hidden interactive prompt. No pipe or password argv.
-            result=subprocess.run(["ssh-add","-t",str(self.minutes*60),str(path)],check=False)
-            ok = result.returncode==0 and ok
-            _,loaded=self.identities()
+            self.start()
+            env = self.env()
+            _, loaded = self.identities(env)
+            if not fp or fp not in loaded:
+                # OpenSSH owns the hidden prompt. No pipe or password argv.
+                if subprocess.run(["ssh-add", "-k", "-t", str(self.minutes * 60), str(path)],
+                                  env=env, check=False).returncode:
+                    ok = False
+                    continue
+            self.private_paths.add(path)
         return ok
 
     def lock(self, profile=None):
         if not self.owned:
             raise ValueError("External agent is read-only in TermuXlop")
-        if not self.identities()[0]:
-            raise ValueError("Private agent is unavailable")
+        env = self.env()
         if profile is None:
-            args=["ssh-add","-D"]
-        else:
-            path=key_path(profile)
-            if path is None:
-                raise ValueError("No configured identity file")
-            args=["ssh-add","-d",str(path)]
-        return subprocess.run(args,check=False).returncode==0
+            return subprocess.run(["ssh-add", "-D"], env=env, check=False).returncode == 0
+        path = private_key(key_path(profile))
+        # Select the actual loaded public identity by fingerprint. Do not let
+        # ssh-add choose an adjacent, possibly unrelated .pub from disk.
+        fp = fingerprint(path)
+        if fp is None:
+            raise ValueError("Cannot identify private key")
+        code, output = capture(["ssh-add", "-L"], env)
+        if code:
+            return False
+        for line in output.splitlines():
+            if public_fingerprint(line) == fp:
+                with tempfile.TemporaryDirectory(prefix="txpub-") as directory:
+                    public = Path(directory) / "key.pub"
+                    public.write_text(" ".join(line.split()[:2]) + "\n", encoding="ascii")
+                    return subprocess.run(["ssh-add", "-d", str(public)],
+                                          env=env, check=False).returncode == 0
+        return False
+
+
+def public_fingerprint(line):
+    """Fingerprint one OpenSSH public key, ignoring its label."""
+    import base64
+    import hashlib
+
+    fields = line.split()
+    if len(fields) < 2:
+        return None
+    try:
+        data = base64.b64decode(fields[1], validate=True)
+        size = int.from_bytes(data[:4], "big")
+        if not 1 <= size <= 128 or data[4:4+size].decode("ascii") != fields[0]:
+            return None
+    except (ValueError, UnicodeError):
+        return None
+    digest = base64.b64encode(hashlib.sha256(data).digest()).decode("ascii").rstrip("=")
+    return "SHA256:" + digest

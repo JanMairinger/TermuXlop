@@ -47,14 +47,17 @@ def ssh_profile(data):
     return {"name": label(data["name"]), "host": host(data["host"]),
             "user": user, "port": port(data["port"]), "key": key}
 
-def ssh_args(data):
+def ssh_args(data, *, agent=None):
     data = ssh_profile(data)
     args = ["ssh", "-o", "StrictHostKeyChecking=ask", "-o", "ForwardAgent=no",
             "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes",
             "-o", "PermitLocalCommand=no", "-o", "ControlMaster=no",
             "-o", "ControlPath=none", "-p", str(data["port"]), "-l", data["user"]]
     if data["key"]:
-        args += ["-i", str(Path(data["key"]).expanduser().absolute())]
+        from .key_agent import key_path, ssh_options
+
+        path = key_path(data)
+        args += ssh_options(path, agent=agent) + ["-i", str(path)]
     return args + ["--", data["host"]]
 
 # Best-effort guard; never report matched values.
