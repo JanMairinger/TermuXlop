@@ -6,11 +6,13 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 
 **Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
 
-## v0.5.1 — Security hardening preview
+## 0.6.0rc13 — Release candidate
+
+This candidate combines the SSH key manager, responsive monitoring and Docker views, and the optional AI and infrastructure previews. See [the changelog](CHANGELOG.md) for highlights and remaining validation. Use the reviewed Git revision when trying a candidate; the install command below clones the default branch.
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
-- Editable profile and three themes: Ice Blue, Matrix and Minimal.
+- Editable profile and four themes: Ice Blue, Matrix, Minimal and Award BIOS.
 - Local system information and version / banner commands.
 - SSH profile manager: add, edit, delete and connect via OpenSSH; optional identity file path, no stored passwords.
 - Network tools: ping, DNS resolution, single TCP port check, local interfaces (Android may restrict visibility).
@@ -30,9 +32,9 @@ bash install.sh
 termuxlop
 ```
 
-The installer copies the application into `~/.local/share/termuxlop` and creates a launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, run `bash uninstall.sh` from the checkout; personal settings are retained.
+The installer copies the application into `~/.local/share/termuxlop` and creates a launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, run `bash uninstall.sh` from the matching checkout; personal settings and SSH keys are retained.
 
-Ping normally uses the existing Termux/Android `ping` command; `iputils` is not a required package. Check availability with `command -v ping`. OpenSSH and iproute2 are only needed for their respective tools; Android may restrict local interface information.
+Ping normally uses the existing Termux/Android `ping` command; `iputils` is not a required package. Check availability with `command -v ping`. OpenSSH and iproute2 are only needed for their respective tools; Android may restrict local interface information. AI model API checks additionally need curl where the request runs. Local inference needs a compatible llama-server and a GGUF model you supply.
 
 ### Try without installation
 
@@ -59,7 +61,7 @@ Start with the BIOS-style container table or version check. Container details sh
 
 ## Roadmap (not implemented yet)
 
-Advanced terminal customization; AI connections; VPN integration and plugin system. All connections will be user-configured.
+Advanced terminal customization, native VPN integration, and a plugin system. AI and infrastructure tooling is already available as an optional preview.
 
 ## Structured results preview
 
@@ -77,7 +79,7 @@ Do not commit passwords, tokens, private keys or personal server configurations.
 
 ## Čeština
 
-TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spuštění si zvolíš vlastní jméno a jazyk; motiv můžeš změnit v menu. Instalace neupravuje `.bashrc` ani jinou konfiguraci shellu. SSH, síťové nástroje a vlastní aplikace jsou dostupné; správce Dockeru je dostupný přes SSH; AI je zatím v plánu.
+TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spuštění si zvolíš vlastní jméno a jazyk; motiv můžeš změnit v menu. Instalace neupravuje `.bashrc` ani jinou konfiguraci shellu. SSH, síťové nástroje a vlastní aplikace jsou dostupné; správce Dockeru je dostupný přes SSH. V nabídce AI najdeš experimentální správu modelů, lokálního asistenta a přehled infrastruktury. Pro základní nástroje AI nepotřebuješ.
 
 ## License
 
@@ -86,7 +88,7 @@ GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
 
 ## AI model manager (0.6.0rc5)
 
-AI tab (numeric menu 12) inventories GGUF files and local llama.cpp/Ollama executables, queries running local model APIs, and queries model APIs bound to remote localhost using an existing SSH profile and an explicitly chosen port. Ollama uses GET /api/tags; llama.cpp and compatible APIs use GET /v1/models. SSH uses known-host verification and batch authentication without forwarding. Direct endpoint profiles can be stored locally in a private ai_endpoints.json file (no credentials); HTTP is restricted to localhost/private IP literals, public URLs require HTTPS. Direct checks require curl on the client; SSH checks require curl on the remote host. Requests do not follow redirects, use proxies, run inference, or upload data. No automatic port scanning, model downloading, starting or configuration changes. API key authentication is not supported in this preview. A model listed by an API is not necessarily loaded or ready for inference. Local GGUF scanning is bounded, skips directory symlinks, and checks file headers only. Select an explicit model directory if default home scan is incomplete. Shared storage is not scanned by default.
+AI tab (numeric menu 12) inventories GGUF files and local llama.cpp/Ollama executables, queries running local model APIs, and queries model APIs bound to remote localhost using an existing SSH profile and an explicitly chosen port. Ollama uses GET /api/tags; llama.cpp and compatible APIs use GET /v1/models. SSH uses known-host verification and batch authentication without SSH port or agent forwarding. Direct endpoint profiles can be stored locally in a private ai_endpoints.json file (no credentials); HTTP is restricted to localhost/private IP literals, public URLs require HTTPS. Direct checks require curl on the client; SSH checks require curl on the remote host. Requests do not follow redirects, use proxies, run inference, or upload data. No automatic port scanning, model downloading, starting or configuration changes. API key authentication is not supported in this preview. A model listed by an API is not necessarily loaded or ready for inference. Local GGUF scanning is bounded, skips directory symlinks, and checks file headers only. Select an explicit model directory if default home scan is incomplete. Shared storage is not scanned by default.
 
 
 ### Local AI Runtime / Commander (0.6.0rc6)

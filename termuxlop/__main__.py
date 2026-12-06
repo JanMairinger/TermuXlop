@@ -16,7 +16,7 @@ TEXT = {
         "back": "Press Enter to return", "invalid": "Invalid option",
         "name": "Display name", "saved": "Settings saved",
         "setup": "Initial setup", "language": "Language",
-        "future": "AI, VPN and plugins are planned.",
+        "future": "AI preview available. Native VPN and plugins are planned.",
         "badname": "Use 1–40 printable characters.",
     },
     "cs": {
@@ -26,7 +26,7 @@ TEXT = {
         "back": "Stiskni Enter pro návrat", "invalid": "Neplatná volba",
         "name": "Zobrazované jméno", "saved": "Nastavení uloženo",
         "setup": "První nastavení", "language": "Jazyk",
-        "future": "AI, VPN a pluginy jsou v plánu.",
+        "future": "AI je dostupná jako náhled. VPN a pluginy jsou v plánu.",
         "badname": "Použij 1–40 tisknutelných znaků.",
     },
 }
