@@ -51,27 +51,41 @@ class AgentTests(unittest.TestCase):
 
     @unittest.skipUnless(all(shutil.which(x) for x in ("ssh-agent","ssh-add","ssh-keygen")), "OpenSSH not installed")
     def test_private_agent_integration(self):
-        original={k:os.environ.get(k) for k in ("SSH_AUTH_SOCK","SSH_AGENT_PID")}
+        # Use a second disposable agent as the inherited one; no real user
+        # key or socket is involved. Keep it loaded while locking private keys.
         with tempfile.TemporaryDirectory() as root:
-            path=Path(root)/"testkey"
-            subprocess.run(["ssh-keygen","-q","-t","ed25519","-N","","-f",str(path)],check=True)
-            profile={"name":"Test","key":str(path)}
-            agent=key_agent.Agent()
+            path = Path(root) / "testkey"
+            outer_path = Path(root) / "outerkey"
+            for key in (path, outer_path):
+                subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
+                               check=True)
+            profile = {"name": "Test", "key": str(path)}
+            external = key_agent.Agent()
             try:
-                agent.start()
-                self.assertTrue(agent.owned)
-                self.assertEqual(agent.status([profile])[1][0][2],"LOCKED")
-                agent.set_lifetime(5)
-                self.assertTrue(agent.unlock([profile]))
-                self.assertEqual(agent.status([profile])[1][0][2],"UNLOCKED")
-                self.assertTrue(agent.lock(profile))
-                self.assertEqual(agent.status([profile])[1][0][2],"LOCKED")
-                self.assertTrue(agent.unlock([profile]))
-                self.assertTrue(agent.lock())
-                self.assertEqual(agent.status([profile])[1][0][2],"LOCKED")
+                external.start()
+                outer_env = external.env()
+                subprocess.run(["ssh-add", str(outer_path)], env=outer_env, check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                with patch.dict(os.environ, {"SSH_AUTH_SOCK": outer_env["SSH_AUTH_SOCK"],
+                                             "SSH_AGENT_PID": str(external.process.pid)}):
+                    original = dict(os.environ)
+                    with key_agent.Agent() as agent:
+                        agent.start()
+                        self.assertTrue(agent.owned)
+                        self.assertEqual(agent.status([profile])[1][0][2], "LOCKED")
+                        agent.set_lifetime(5)
+                        self.assertTrue(agent.unlock([profile]))
+                        self.assertEqual(agent.status([profile])[1][0][2], "UNLOCKED")
+                        self.assertTrue(agent.lock(profile))
+                        self.assertEqual(agent.status([profile])[1][0][2], "LOCKED")
+                        self.assertTrue(agent.unlock([profile]))
+                        self.assertTrue(agent.lock())
+                        self.assertEqual(agent.status([profile])[1][0][2], "LOCKED")
+                        self.assertEqual(dict(os.environ), original)
+                    self.assertEqual(dict(os.environ), original)
+                    self.assertIn(key_agent.fingerprint(outer_path), external.identities(outer_env)[1])
             finally:
-                agent.close()
-            self.assertEqual({k:os.environ.get(k) for k in original},original)
+                external.close()
 
     def test_explicit_socket_only_for_selected_or_managed_keys(self):
         from termuxlop import monitor, secure_access, tools
