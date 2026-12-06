@@ -24,6 +24,11 @@
 - The SSH session flow was tested on Android/Termux with a disposable SSH
   account: generate, unlock, lock, provision, and reconnect with the saved profile
   without entering either the account password or the key passphrase.
-- Optional AI and infrastructure integrations need live compatibility testing
-  with a supported local model and disposable repositories. Do not treat
-  automated fixtures as proof of compatibility with an arbitrary model or host.
+- On Linux x86-64, a real llama.cpp b13026 process loaded Gemma 3 270M IT.
+  Verified GGUF discovery, model inventory, authenticated streaming chat,
+  a confirmed local RAM read, refusal of a restart request, and process cleanup.
+  This does not establish compatibility with every GGUF or the Android build.
+- The standalone AI endpoint listing does not support API-key authentication;
+  the app-managed local runtime is authenticated and uses a separate path.
+- Gitea repository names are matched to Gitea's lowercase storage layout.
+  Git branch names retain their original case.

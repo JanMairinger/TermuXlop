@@ -161,8 +161,8 @@ class Runtime:
                     doc=self.request("/v1/models",timeout=1)
                     if (any(isinstance(row,dict) and row.get("id")==ALIAS for row in doc.get("data",[]))
                             and self.request("/health",timeout=1).get("status")=="ok"):
-                        # Model listing is public in llama.cpp. Verify the protected
-                        # inference endpoint with an empty unauthenticated request.
+                        # A model listing alone does not establish inference
+                        # auth. Verify it with an empty unauthenticated request.
                         try:
                             self.request("/v1/chat/completions",{},timeout=1,auth=False)
                         except ValueError as exc:

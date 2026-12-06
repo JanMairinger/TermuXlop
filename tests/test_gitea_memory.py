@@ -17,6 +17,12 @@ class GiteaTests(unittest.TestCase):
         for repo,ref,container in [("../x","main","gitea"),("example/infra","main;id","gitea"),("example/infra","main","--help")]:
             with self.assertRaises(ValueError):
                 m.gitea_args(P,repo,ref,container)
+    def test_gitea_storage_path_is_case_insensitive_but_branch_is_not(self):
+        argv = m.gitea_args(P, "Example/InfraCase", "TestBranch", "GiteaFixture")
+        remote = shlex.split(argv[-1])
+        self.assertEqual(remote[4], "GiteaFixture")
+        self.assertEqual(remote[-2:], ["example/infracase", "TestBranch"])
+
     def test_sync_and_lookup(self):
         with tempfile.TemporaryDirectory() as root:
             p=Path(root)/"doc.json"

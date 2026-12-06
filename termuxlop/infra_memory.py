@@ -142,8 +142,9 @@ def gitea_args(profile,repo,ref,container_name="gitea"):
     base=tools.ssh_args(profile)
     options=["-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
              "-o","ConnectTimeout=5","-o","ConnectionAttempts=1"]
+    # Gitea stores owner/repo paths in lowercase; Git branch names are case-sensitive.
     remote=["docker","exec","-u","git",container_name,"sh","-c",
-            GITEA_READ_SCRIPT,"termuxlop",repo,ref]
+            GITEA_READ_SCRIPT,"termuxlop",repo.lower(),ref]
     return base[:1]+options+base[1:]+[shlex.join(remote)]
 
 def sync_gitea(profile,repo,ref="main",container_name="gitea",store=None):
