@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0rc13 — release candidate
+## 0.6.0
 
 - SSH: a single key manager for existing keys and generated encrypted Ed25519 keys.
   Selected keys use a private agent; the inherited agent is not modified.
@@ -27,7 +27,14 @@
 - On Linux x86-64, a real llama.cpp b13026 process loaded Gemma 3 270M IT.
   Verified GGUF discovery, model inventory, authenticated streaming chat,
   a confirmed local RAM read, refusal of a restart request, and process cleanup.
-  This does not establish compatibility with every GGUF or the Android build.
+  This does not establish compatibility with every GGUF.
+- On Android 14 (aarch64) in Termux, Gemma 3 1B IT Q4_K_M loaded and
+  produced a streamed chat reply; a local RAM read required confirmation and
+  returned measured device data. The app reported 0.1 tokens/s on one short
+  prompt. Local AI remains experimental; no performance guarantee.
+- Gitea import passed against a disposable private repository using real
+  Gitea, Docker and OpenSSH, including an offline lookup and cache preservation
+  after a failed refresh.
 - The standalone AI endpoint listing does not support API-key authentication;
   the app-managed local runtime is authenticated and uses a separate path.
 - Gitea repository names are matched to Gitea's lowercase storage layout.
