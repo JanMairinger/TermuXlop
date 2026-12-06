@@ -47,14 +47,17 @@ def ssh_profile(data):
     return {"name": label(data["name"]), "host": host(data["host"]),
             "user": user, "port": port(data["port"]), "key": key}
 
-def ssh_args(data):
+def ssh_args(data, *, agent=None):
     data = ssh_profile(data)
     args = ["ssh", "-o", "StrictHostKeyChecking=ask", "-o", "ForwardAgent=no",
             "-o", "ForwardX11=no", "-o", "ClearAllForwardings=yes",
             "-o", "PermitLocalCommand=no", "-o", "ControlMaster=no",
             "-o", "ControlPath=none", "-p", str(data["port"]), "-l", data["user"]]
     if data["key"]:
-        args += ["-i", str(Path(data["key"]).expanduser().absolute())]
+        from .key_agent import key_path, ssh_options
+
+        path = key_path(data)
+        args += ssh_options(path, agent=agent) + ["-i", str(path)]
     return args + ["--", data["host"]]
 
 # Best-effort guard; never report matched values.
@@ -111,26 +114,38 @@ def run(args, timeout=None):
     except subprocess.TimeoutExpired:
         raise ValueError("Operation timed out") from None
 
-def ping(target):
-    return run(["ping", "-c", "4", host(target)], timeout=15)
+def capture_read(args, timeout=None):
+    """Only for explicit local read-only network and revision queries."""
+    if not shutil.which(args[0]):
+        raise ValueError("Executable not found: " + args[0])
+    try:
+        proc = subprocess.run(args, timeout=timeout, check=False, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, errors="replace")
+    except subprocess.TimeoutExpired:
+        raise ValueError("Operation timed out") from None
+    return proc.returncode, proc.stdout.splitlines()
 
-def resolve(target):
+def ping(target, runner=None):
+    return (runner or run)(["ping", "-c", "4", host(target)], timeout=15)
+
+def resolve(target, runner=None):
     target = host(target)
     # Use a subprocess so Android/system resolver delays are bounded.
     import sys
     script = "import socket,sys; print('\\n'.join(sorted({x[4][0] for x in socket.getaddrinfo(sys.argv[1],None)})))"
-    return run([sys.executable, "-c", script, target], timeout=15)
+    return (runner or run)([sys.executable, "-c", script, target], timeout=15)
 
-def tcp_check(target, number):
+def tcp_check(target, number, runner=None):
     target, number = host(target), port(number)
     import sys
     script = "import socket,sys; s=socket.create_connection((sys.argv[1],int(sys.argv[2])),timeout=4); s.close()"
-    return run([sys.executable, "-c", script, target, str(number)], timeout=12)
+    return (runner or run)([sys.executable, "-c", script, target, str(number)], timeout=12)
 
-def local_network():
-    return run(["ip", "address", "show"], timeout=8)
+def local_network(runner=None):
+    return (runner or run)(["ip", "address", "show"], timeout=8)
 
-def update_info():
+def update_info(runner=None):
     # Read-only query, explicitly requested by the user.
-    return run(["git", "ls-remote", "https://github.com/JanMairinger/TermuXlop.git",
+    return (runner or run)(["git", "ls-remote", "https://github.com/JanMairinger/TermuXlop.git",
                 "refs/heads/main"], timeout=15)

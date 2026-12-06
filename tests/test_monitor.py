@@ -2,6 +2,7 @@
 import unittest
 from unittest.mock import patch
 import subprocess
+import sys
 from termuxlop import monitor, control
 
 P=dict(name="Example",host="example.org",user="alice",port=22,key="")
@@ -45,7 +46,7 @@ class MonitorTests(unittest.TestCase):
         self.assertNotIn("sudo",batch[-1])
 
     @patch("termuxlop.monitor.shutil.which",return_value="/bin/ssh")
-    @patch("termuxlop.monitor.subprocess.run")
+    @patch("termuxlop.monitor.capture_metrics")
     def test_probe(self,run,which):
         run.return_value=subprocess.CompletedProcess([],0,DATA,"")
         self.assertEqual(monitor.probe(P)["state"],"ONLINE")
@@ -54,12 +55,45 @@ class MonitorTests(unittest.TestCase):
         run.side_effect=subprocess.TimeoutExpired("ssh",15)
         self.assertEqual(monitor.probe(P)["state"],"TIMEOUT")
 
+    def test_capture_small_output(self):
+        result = monitor.capture_metrics([sys.executable, "-c",
+            "import sys; print('ok'); print('diagnostic', file=sys.stderr)"])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "ok\n")
+        self.assertEqual(result.stderr, "diagnostic\n")
+
+    def test_capture_limits(self):
+        for stream in ("stdout", "stderr"):
+            with self.subTest(stream=stream), patch.object(monitor, "OUTPUT_LIMIT", 128):
+                with self.assertRaisesRegex(ValueError, "exceeds limit"):
+                    monitor.capture_metrics([sys.executable, "-c",
+                        "import sys; sys." + stream + ".write('x'*8192)"])
+
+    def test_interactive_stdout_limit(self):
+        with patch.object(monitor, "OUTPUT_LIMIT", 128):
+            with self.assertRaisesRegex(ValueError, "exceeds limit"):
+                monitor.capture_metrics([sys.executable, "-c", "print('x'*8192)"], True)
+
+    def test_capture_timeout_reaps_child(self):
+        real_popen = subprocess.Popen
+        children = []
+        def start(*args, **kwargs):
+            proc = real_popen(*args, **kwargs)
+            children.append(proc)
+            return proc
+        with patch.object(monitor, "BATCH_TIMEOUT", 0.2), patch.object(monitor.subprocess, "Popen", side_effect=start):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                monitor.capture_metrics([sys.executable, "-c", "import time; time.sleep(10)"])
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].poll())
+
     def test_no_fake_metrics(self):
         self.assertIn("N/A",control.metric_row(P,{},65))
         self.assertIn("NOT CHECKED",control.metric_row(P,{},65))
 
     def test_tabs(self):
-        self.assertEqual(len(control.tabs("cs")),5)
+        self.assertEqual(len(control.tabs("cs")),6)
+        self.assertIn(("12","Správce AI modelů"),dict(control.tabs("cs"))["AI"])
 
     def test_refresh(self):
         with patch("termuxlop.monitor.probe",return_value={"state":"ONLINE"}):

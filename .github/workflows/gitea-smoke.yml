@@ -1,0 +1,33 @@
+name: Gitea integration smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/gitea-smoke.yml'
+      - 'scripts/gitea-live.sh'
+      - 'termuxlop/__init__.py'
+      - 'termuxlop/infra_memory.py'
+      - 'termuxlop/ai_diagnostics.py'
+      - 'termuxlop/monitor.py'
+      - 'termuxlop/tools.py'
+  push:
+    branches:
+      - 'agent/termuxlop-integration-0.6.0'
+    paths:
+      - '.github/workflows/gitea-smoke.yml'
+      - 'scripts/gitea-live.sh'
+      - 'termuxlop/__init__.py'
+      - 'termuxlop/infra_memory.py'
+      - 'termuxlop/ai_diagnostics.py'
+      - 'termuxlop/monitor.py'
+      - 'termuxlop/tools.py'
+permissions:
+  contents: read
+jobs:
+  gitea:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash scripts/gitea-live.sh

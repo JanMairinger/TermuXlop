@@ -6,11 +6,13 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 
 **Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
 
-## v0.5.1 — Security hardening preview
+## 0.6.0
+
+TermuXlop 0.6.0 brings a dedicated SSH key manager, responsive server monitoring, and remote Docker views. Local AI and infrastructure tools are optional and experimental. See [the changelog](CHANGELOG.md) for the tested configurations and limitations.
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
-- Editable profile and three themes: Ice Blue, Matrix and Minimal.
+- Editable profile and four themes: Ice Blue, Matrix, Minimal and Award BIOS.
 - Local system information and version / banner commands.
 - SSH profile manager: add, edit, delete and connect via OpenSSH; optional identity file path, no stored passwords.
 - Network tools: ping, DNS resolution, single TCP port check, local interfaces (Android may restrict visibility).
@@ -30,9 +32,9 @@ bash install.sh
 termuxlop
 ```
 
-The installer copies the application into `~/.local/share/termuxlop` and creates a launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, run `bash uninstall.sh` from the checkout; personal settings are retained.
+The installer copies the application into `~/.local/share/termuxlop` and creates a launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, run `bash uninstall.sh` from the matching checkout; personal settings and SSH keys are retained.
 
-Ping normally uses the existing Termux/Android `ping` command; `iputils` is not a required package. Check availability with `command -v ping`. OpenSSH and iproute2 are only needed for their respective tools; Android may restrict local interface information.
+Ping normally uses the existing Termux/Android `ping` command; `iputils` is not a required package. Check availability with `command -v ping`. OpenSSH and iproute2 are only needed for their respective tools; Android may restrict local interface information. AI model API checks additionally need curl where the request runs. Local inference needs a compatible llama-server and a GGUF model you supply.
 
 ### Try without installation
 
@@ -45,7 +47,7 @@ python -m unittest discover -s tests -v
 
 ## Control Center
 
-The main UI has Dashboard, Servers, Docker, Tools and Setup tabs (left/right arrows, Enter). The Dashboard uses the user's saved SSH profiles, without hard-coded hosts. Press R to collect read-only Linux snapshots concurrently (up to four hosts); no SSH password prompts in this mode. Unknown host keys or encrypted keys without an agent may prevent collection. Enter opens a selected host's details and allows an explicit interactive SSH refresh. The status AUTH/SSH ERROR/TIMEOUT does not mean the host is offline. Metrics are in-memory snapshots, not continuous monitoring; missing measurements show N/A. No remote agent or sudo is required for these Linux metrics. CPU is sampled over one second, RAM uses MemAvailable, disk usage refers to the root filesystem, and load is the 1/5/15-minute average. Use the existing SSH agent or manually unlock a key for password-free batch monitoring. No passwords are saved. The numeric fallback has menu 10 for server monitoring.
+The main UI has Dashboard, Servers, Docker, Tools and Setup tabs (left/right arrows, Enter). The Dashboard uses the user's saved SSH profiles, without hard-coded hosts. BIOS-style resource panels show CPU, RAM and root filesystem usage for every server on the current page; wider terminals display two panels side by side, narrower terminals stack them. Arrow keys and Page Up/Down keep the list and panels synchronized. Amber starts at 80%, red at 90%; missing or failed readings remain N/A. Dashboard A cycles OFF / 5 / 15 / 30 / 60 seconds (OFF initially). Refresh runs outside curses, serially, only while the dashboard is open, with the next interval measured after completion. D toggles an optional bounded read-only Docker inventory without sudo; inaccessible Docker is N/A, never zero. CPU/RAM history keeps 60 observations per host in memory; missing samples are dots. Network rates are aggregate non-loopback interface counter deltas (virtual interfaces may double-count), not VPN throughput. CPU temperature is the highest available recognized CPU sensor; missing sensors show N/A. SSH check duration includes sampling and is not ping latency. The award-bios theme uses a blue curses background and cyan/yellow status colors. No background service, server config changes, or persisted metrics. When screen height permits, additional BIOS panels show resource threshold status (not a service-health audit), hardware/OS/capacity/uptime, last checked SSH and local key-agent state, and up to five recent monitoring events from a bounded 40-entry in-memory session log. Short screens prioritize the server list and meters. Key status is sampled outside curses when opening or refreshing the dashboard; no passphrase or raw diagnostic is recorded in the event log. Press R to collect read-only Linux snapshots concurrently (up to four hosts); no SSH password prompts in this mode. Unknown host keys or encrypted keys without an agent may prevent collection. Enter opens a selected host's details and allows an explicit interactive SSH refresh. The status AUTH/SSH ERROR/TIMEOUT does not mean the host is offline. Captured SSH monitoring output is limited to 64 KiB per stream; excessive output aborts the snapshot. Interactive SSH diagnostics remain on the terminal. Metrics are in-memory snapshots, not continuous monitoring; missing measurements show N/A. No remote agent or sudo is required for these Linux metrics. CPU is sampled over one second, RAM uses MemAvailable, disk usage refers to the root filesystem, and load is the 1/5/15-minute average. Use the existing SSH agent or manually unlock a key for password-free batch monitoring. No passwords are saved. The numeric fallback has menu 10 for server monitoring.
 
 ## BIOS interface
 
@@ -59,7 +61,17 @@ Start with the BIOS-style container table or version check. Container details sh
 
 ## Roadmap (not implemented yet)
 
-Advanced terminal customization; AI connections; VPN integration and plugin system. All connections will be user-configured.
+Advanced terminal customization, native VPN integration, and a plugin system. AI and infrastructure tooling is already available as an optional preview.
+
+## Structured results preview
+
+Docker stats, images, Compose projects, disk usage, version, host information, networks, volumes and container inspection use width-aware tables with local pagination. On narrow terminals, labeled fields stack and long values wrap. Server monitoring, saved profiles, local system information, network diagnostics, update checks and the About screen share the same visual style. Logs and interactive SSH remain streaming terminal output; confirmations and authentication are unchanged. No new remote dependencies.
+
+## SSH key manager
+
+Open Servers → SSH key manager (numeric menu 11). Unlock an existing configured identity or generate a passphrase-encrypted Ed25519 key in `~/.ssh/termuxlop` without overwriting existing files. TermuXlop never reads the passphrase. The default lifetime is 15 minutes; choose 5, 15, 30 or 60 minutes for subsequent unlocks during this app session. For a generated key, explicitly select a server profile to install only the public key (using `ssh-copy-id`), or verify a key that is already installed. In both cases the profile changes only after key-only login verifies against a trusted host key. A failed verification does not roll back a public key already installed on the server.
+
+An inherited external agent is read-only and stays available for other profiles. Keys unlocked into the TermuXlop agent use a private socket selected per SSH command. Local programs launched from the application menu do not inherit that socket. Lock one/all private-agent keys, or exit TermuXlop to terminate its agent. Locking does not end existing connections or remove server authorization. Forced termination can leave keys loaded until their finite lifetime expires. Processes under the same local user account can potentially access the socket; SSH agent forwarding remains disabled. The key manager loads private keys, not companion SSH certificates. The installer and uninstaller leave keys and user settings in place.
 
 ## Privacy and security
 
@@ -67,8 +79,47 @@ Do not commit passwords, tokens, private keys or personal server configurations.
 
 ## Čeština
 
-TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spuštění si zvolíš vlastní jméno a jazyk; motiv můžeš změnit v menu. Instalace neupravuje `.bashrc` ani jinou konfiguraci shellu. SSH, síťové nástroje a vlastní aplikace jsou dostupné; správce Dockeru je dostupný přes SSH; AI je zatím v plánu.
+TermuXlop je univerzální terminálový nástroj pro Android. Při prvním spuštění si zvolíš vlastní jméno a jazyk; motiv můžeš změnit v menu. Instalace neupravuje `.bashrc` ani jinou konfiguraci shellu. SSH, síťové nástroje a vlastní aplikace jsou dostupné; správce Dockeru je dostupný přes SSH. V nabídce AI najdeš experimentální správu modelů, lokálního asistenta a přehled infrastruktury. Pro základní nástroje AI nepotřebuješ.
 
 ## License
 
 GNU General Public License v3.0 only (GPL-3.0-only). See [LICENSE](LICENSE).
+
+
+## AI model manager (0.6.0rc5)
+
+AI tab (numeric menu 12) inventories GGUF files and local llama.cpp/Ollama executables, queries running local model APIs, and queries model APIs bound to remote localhost using an existing SSH profile and an explicitly chosen port. Ollama uses GET /api/tags; llama.cpp and compatible APIs use GET /v1/models. SSH uses known-host verification and batch authentication without SSH port or agent forwarding. Direct endpoint profiles can be stored locally in a private ai_endpoints.json file (no credentials); HTTP is restricted to localhost/private IP literals, public URLs require HTTPS. Direct checks require curl on the client; SSH checks require curl on the remote host. Requests do not follow redirects, use proxies, run inference, or upload data. No automatic port scanning, model downloading, starting or configuration changes. API key authentication is not supported in this preview. A model listed by an API is not necessarily loaded or ready for inference. Local GGUF scanning is bounded, skips directory symlinks, and checks file headers only. Select an explicit model directory if default home scan is incomplete. Shared storage is not scanned by default.
+
+
+### Local AI Runtime / Commander (0.6.0rc6)
+
+AI > option 5 starts an explicitly selected local GGUF (Gemma 3 1B IT is preferred if found). Requires an existing compatible llama-server with --api-key-file, --alias and JSON schema response support. Default 4 CPU threads (or fewer if unavailable), 2048 context, CPU only, one inference slot. The session-owned server binds only 127.0.0.1 on an ephemeral port with a random API key in a private temporary file. Leaving the runtime menu or normal interrupt stops only its own child. No download, cloud fallback, external model API execution or shell from the model. Inference is local; chat uses /chat TEXT and does not have tools. Commander proposes one strict JSON action: local_system, list_servers, server_stats, docker_stats, all_servers, none. The human chooses SSH target and confirms every tool call. Results are rendered by Python and not fed back into the model. No restarts, writes, installs, shell commands or arbitrary model-generated arguments are supported. Benchmark reports engine generation speed when provided and separately end-to-end rate. RSS is best-effort. Basic local chat and a confirmed device RAM read passed on Android 14 / Termux with Gemma 3 1B IT Q4_K_M. This single-device test does not establish performance or broader model compatibility.
+
+
+### Conversational Commander (0.6.0rc7)
+
+After the local runtime starts, the AI text prompt opens directly. Normal greetings and explanatory questions route to chat; /chat forces text-only inference. A failed JSON routing response falls back to chat, never tool execution. Read-only tools still require explicit target selection and approval. The deterministic tables remain authoritative; a second local inference can explain a bounded set of measured facts without raw logs, credentials or shell access. Responses are display-only and cannot trigger additional tools. Two short conversational turns are retained in RAM. /exit or 0 returns to the runtime menu; empty input stays in chat. The opening greeting is a UI message, not an inference result. Broader routing and response quality have not been established.
+
+
+### Direct mode (0.6.0rc8)
+
+A conservative Czech/English rules router now handles known read-only requests without model inference. Explicit all-server requests use every configured profile; a unique configured name, IP or first-label alias selects a single server, otherwise the human chooses. Explicit follow-ups may reuse the last unambiguous target. Every operation still requires confirmation. Unrecognized queries go to chat only; common write commands are refused. Diagnostic summaries are deterministic and separate from chat history, with no second model pass or claims of general service health. Chat uses one short prior turn, up to 128 output tokens, and asks for direct answers. The runtime requests enable_thinking=false and detects --reasoning off or --reasoning-budget 0 when supported by the installed llama-server. Older builds may not expose CLI controls; the UI reports that. Gemma 3 IT is not a dedicated thinking model. No streaming is added in this revision. Performance and engine option support vary by device and build.
+
+
+### Streaming and diagnostic tools (0.6.0rc9)
+
+Chat uses authenticated local SSE streaming and displays only content deltas, with terminal control characters filtered. Thinking remains disabled where supported. The stream is bounded and incomplete responses are reported, not silently replayed. AI menu 6 quick-starts the last successfully selected local model (or the sole discovered Gemma 3 1B IT if no preference exists); the preference contains only a local file path in a private configuration file. No download or alternate model fallback. The Commander has a dedicated text header, not a full curses chat yet. Read-only SSH tools now list mounted filesystems (excluding tmpfs/devtmpfs/overlay), top 20 processes by CPU without arguments, network-interface cumulative byte counters, Docker containers and one-shot Docker CPU/RAM statistics. All use fixed commands with strict known-host checking, no sudo, bounded output and explicit approval. Long lists may be limited to 200 rows. Results are not passed to the model. Short follow-ups such as "A RAM?" reuse a single previously approved target; ambiguous targets require selection. Summaries show actual server names and separate lines; unavailable Docker metrics are N/A. No automatic approvals or remote writes. Device streaming and SSH diagnostic compatibility still need a practical test.
+
+
+### Docker service discovery (0.6.0rc10)
+
+Explicit location questions such as "Na jakém serveru běží Nginx Proxy Manager?" and "Which server runs Ghost?" select a fixed read-only Docker inventory across configured SSH profiles after confirmation. The search term stays local: it is matched as whole-token sequences against container names and image references, with a small NPM alias group. No shell argument is constructed from the question. Stopped containers are included, and per-host scan coverage indicates errors and inventory truncation (200 records per host). Matches are evidence of name/image similarity, not proof of application identity or service health. Native services are not searched. Results are displayed directly, without model inference or persistent inventory. No deployment, network exposure or configuration changes.
+
+
+### Infrastructure memory / GitHub (0.6.0rc11)
+
+AI menu 7 or Commander /infra, /infra refresh, /infra sync, /infra diff. A confirmed SSH inventory captures Docker container names, images and recorded states; each server has its own check time, status and completeness. Data is saved as private atomic JSON (0600 in the existing private config directory), with a separate imported GitHub document. A confirmed GitHub import uses the existing GitHub CLI login (install gh and run gh auth login separately), an explicitly selected owner/repo and simple branch or commit, resolves the exact commit and reads only infrastructure.json from that commit. No repository checkout, execution, write permission request or push. Use a separate private repository: even names and image references can disclose infrastructure. Imported data is strict schema 1, not instructions. The local export requires complete scans and explicit confirmation; review before manually committing to the private repository. Example manifest in examples/infrastructure.json. Compare by matching server label and container name; errors/truncation are UNVERIFIED, not deletion. Neither source proves live service health. No passwords, environment variables, SSH keys, IP addresses, logs, arbitrary files, native services, domains or dependency graph collected. No automatic synchronization or direct model access to the saved data yet. Bounds: 50 servers, 200 inventory rows per server, 2000 total records, 128 KiB manifest. Device and private GitHub access still require real testing.
+
+### Gitea SSH sync and offline lookup (0.6.0rc12)
+
+Infrastructure menu 7 imports one committed infrastructure.json from a Gitea Docker host via an existing SSH profile. Select the host, owner/repo, branch and container explicitly; standard Gitea Docker storage layout /data/git/repositories is required. Strict known-host checking and noninteractive SSH apply. The selected SSH account needs existing Docker access; this is a read-only application operation, not a read-only SSH account or sandbox. No token, checkout, push or automatic sync. GitHub import remains available. Menu 8 or Commander /infra find NAME searches the stored manifest without network calls or inference. /infra gitea imports; /infra diff compares snapshots. Import timestamp is not measurement time. Failed imports leave the old document unchanged. The import passed an isolated live Gitea, Docker and OpenSSH integration test on Linux; the Android smoke test did not cover Gitea.

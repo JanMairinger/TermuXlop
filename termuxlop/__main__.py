@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios, control
+from . import __version__, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -16,7 +16,7 @@ TEXT = {
         "back": "Press Enter to return", "invalid": "Invalid option",
         "name": "Display name", "saved": "Settings saved",
         "setup": "Initial setup", "language": "Language",
-        "future": "AI, VPN and plugins are planned.",
+        "future": "AI preview available. Native VPN and plugins are planned.",
         "badname": "Use 1–40 printable characters.",
     },
     "cs": {
@@ -26,7 +26,7 @@ TEXT = {
         "back": "Stiskni Enter pro návrat", "invalid": "Neplatná volba",
         "name": "Zobrazované jméno", "saved": "Nastavení uloženo",
         "setup": "První nastavení", "language": "Jazyk",
-        "future": "AI, VPN a pluginy jsou v plánu.",
+        "future": "AI je dostupná jako náhled. VPN a pluginy jsou v plánu.",
         "badname": "Použij 1–40 tisknutelných znaků.",
     },
 }
@@ -73,20 +73,23 @@ def choose_theme(data):
         input(TEXT[data["language"]]["back"])
     return data
 
-def system_info():
-    print(f"OS/kernel: {platform.system()} {platform.release()}")
-    print(f"Architecture: {platform.machine()}")
-    print(f"Python: {platform.python_version()}")
-    print(f"CPU threads: {os.cpu_count() or '?'}")
-    disk = shutil.disk_usage(os.path.expanduser("~"))
-    print(f"Storage free: {disk.free / 2**30:.1f} GiB / {disk.total / 2**30:.1f} GiB")
+def system_info(lang="en", theme="ice-blue"):
+    tr=menus.tr
+    disk=shutil.disk_usage(os.path.expanduser("~"))
+    rows=[("OS / kernel",f"{platform.system()} {platform.release()}"),
+          (tr(lang,"Architecture","Architektura"),platform.machine()),
+          ("Python",platform.python_version()),
+          (tr(lang,"CPU threads","CPU vlákna"),os.cpu_count()),
+          (tr(lang,"Storage free","Volné úložiště"),f"{disk.free/2**30:.1f} GiB / {disk.total/2**30:.1f} GiB")]
     try:
-        with open("/proc/meminfo", encoding="utf-8") as handle:
+        with open("/proc/meminfo",encoding="utf-8") as handle:
             for line in handle:
-                if line.startswith(("MemTotal:", "MemAvailable:")):
-                    print(line.rstrip())
+                if line.startswith(("MemTotal:","MemAvailable:")):
+                    key,value=line.split(":",1)
+                    rows.append((key,value.strip()))
     except OSError:
         pass
+    print(data_ui.pairs(tr(lang,"LOCAL SYSTEM","MÍSTNÍ SYSTÉM"),rows,theme,lang))
 
 def main():
     parser = argparse.ArgumentParser(description="TermuXlop terminal toolkit")
@@ -113,6 +116,10 @@ def main():
     if not sys.stdin.isatty():
         print("Interactive terminal required.", file=sys.stderr)
         return 2
+    with key_agent.Agent() as agent:
+        return interactive(data, agent)
+
+def interactive(data, agent):
     cache = {}
     navigation = {}
     while True:
@@ -134,18 +141,20 @@ def main():
             ("08", words["about"]),
             ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
             ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
+            ("11", menus.tr(lang, "SSH key manager", "Správce SSH klíčů")),
+            ("12", menus.tr(lang, "AI model manager", "Správce AI modelů")),
             ("00", words["exit"]),
         )
         for number,title in options:
             menus.option(number,title,theme)
         menus.finish(theme)
-        used,choice=control.choose(data,cache,navigation)
+        used,choice=control.choose(data,cache,navigation,agent)
         if not used:
             choice=input(f'\n{words["select"]}: ').strip()
         if choice in ("0", "00"):
             return 0
         if choice in ("1", "01"):
-            system_info()
+            system_info(lang,theme)
         elif choice in ("2", "02"):
             menus.profiles("servers", lang, theme)
             continue
@@ -162,17 +171,22 @@ def main():
             data = choose_theme(data)
             continue
         elif choice in ("7", "07"):
-            menus.updates(lang)
+            menus.updates(lang,theme)
         elif choice in ("8", "08"):
-            print(f"TermuXlop {__version__} | GPL-3.0-only")
-            print("https://github.com/JanMairinger/TermuXlop")
-            print(f"Config: {config_path()}")
-            print(words["future"])
+            print(data_ui.pairs("TERMUXLOP", [("Version",__version__),("License","GPL-3.0-only"),
+                ("GitHub","https://github.com/JanMairinger/TermuXlop"),("Config",config_path()),
+                ("Roadmap",words["future"])],theme,lang))
         elif choice in ("9", "09"):
             docker.menu(lang, theme)
             continue
         elif choice == "10":
-            control.plain_monitor(data,cache)
+            control.plain_monitor(data,cache,navigation)
+            continue
+        elif choice == "11":
+            key_menu.menu(agent,lang,theme)
+            continue
+        elif choice == "12":
+            ai_menu.menu(lang,theme,cache,navigation)
             continue
         else:
             print(words["invalid"])
