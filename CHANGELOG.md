@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0
+
+- Docker manager action 14 adds five Docker Hub templates, loopback publishing,
+  a command preview, explicit deployment confirmation and a running-state check.
+
 ## 0.9.1
 
 - Secure Vault with verified enrollment, remembered idle timeout, and an isolated SSH agent.

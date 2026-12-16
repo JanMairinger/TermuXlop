@@ -54,6 +54,10 @@ def command_args(profile, action, container=None, sudo=False, session=None):
         parts = CONTAINER_ACTIONS[action] + [container_name(container)]
     else:
         raise ValueError("Unsupported Docker action")
+    return remote_args(profile, parts, sudo, session)
+
+
+def remote_args(profile, parts, sudo, session):
     remote = (["sudo", "--"] if sudo else []) + ["docker"] + parts
     args = tools.ssh_args(profile)
     # A TTY allows normal interactive SSH and sudo authentication.
@@ -188,6 +192,7 @@ def menu(lang, theme):
                 ("11", "info", "Docker host information", "Informace o Docker serveru"),
                 ("12", "networks", "Docker networks", "Docker sítě"),
                 ("13", "volumes", "Docker volumes", "Docker svazky"),
+                ("14", "catalog", "Image catalog / deploy", "Katalog obrazů / nasadit"),
             )
             for number, action, en, cs in actions:
                 menus.option(number, tr(lang, en, cs), theme)
@@ -204,6 +209,11 @@ def menu(lang, theme):
             if action is None:
                 continue
             try:
+                if action == "catalog":
+                    from . import catalog
+                    if catalog.menu(profile,lang,theme,sudo,session):
+                        menus.pause(lang)
+                    continue
                 target = None
                 name = None
                 if action == "ps" or action in CONTAINER_ACTIONS:

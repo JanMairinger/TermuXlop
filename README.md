@@ -8,6 +8,28 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 
 **Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
 
+## 0.10.0 · Docker catalog
+
+Choose Docker manager (09), select the SSH server, then choose 14. Unlock any
+vault key first (16). Pick Nginx, Apache HTTP Server, Caddy, Uptime Kuma or
+Traefik Whoami. Set a unique container name, unused host port and optional
+restart policy. Review the SSH destination, exact image tag, volumes and
+command. Enter YES (ANO in Czech) to pull and start. Enter alone cancels.
+
+The published HTTP port binds to 127.0.0.1 on the Docker host. Use a current
+Docker Engine (28+ for localhost isolation) and a trusted reverse proxy or
+SSH tunnel for access from another device. For example, from Termux run
+`ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 user@server` for the default Nginx
+port, substituting your SSH destination. Open http://127.0.0.1:8080 on the
+phone while the tunnel is active. The external SSH command uses your own
+SSH configuration, independent of the app vault.
+
+Tags can change. Each deployment pulls the current tag. Caddy and Uptime Kuma
+create fresh named volumes. Record the names for backup. Existing containers
+are never replaced. A failed start can leave a stopped container or volumes.
+Check the container list and logs before retrying. Running status alone does
+not verify HTTP readiness.
+
 ## 0.9.1 · Secure Vault
 
 Open Servers → Secure Vault (16) → 1. Select an SSH profile. OpenSSH creates
