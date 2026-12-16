@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- Optional Czech and English setup wizard, offline demo, local dependency
+  checks and confirmed SSH and Docker diagnostics. Reopen with action 17.
+
 ## 0.11.0
 
 - Open a published Docker web app through a temporary loopback SSH tunnel from

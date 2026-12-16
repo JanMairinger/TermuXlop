@@ -12,7 +12,7 @@ def tabs(lang):
         ("Docker", [("09",tr(lang,"Docker manager","Správce Dockeru"))]),
         ("AI", [("12",tr(lang,"AI model manager","Správce AI modelů"))]),
         (tr(lang,"Tools","Nástroje"), [("01",tr(lang,"Local system","Místní systém")),("03",tr(lang,"Network tools","Síťové nástroje")),("04",tr(lang,"Applications","Moje aplikace"))]),
-        (tr(lang,"Setup","Nastavení"), [("05",tr(lang,"Profile","Profil")),("06",tr(lang,"Theme","Motiv")),("07",tr(lang,"Check updates","Kontrola aktualizací")),("08",tr(lang,"About","O aplikaci")),("00",tr(lang,"Exit","Konec"))]),
+        (tr(lang,"Setup","Nastavení"), [("05",tr(lang,"Profile","Profil")),("06",tr(lang,"Theme","Motiv")),("07",tr(lang,"Check updates","Kontrola aktualizací")),("08",tr(lang,"About","O aplikaci")),("17",tr(lang,"Getting started","Průvodce nastavením")),("00",tr(lang,"Exit","Konec"))]),
     ]
 
 def metric_row(profile,data,width):

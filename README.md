@@ -14,6 +14,17 @@ English and Czech are available at first launch. To switch later, open Setup →
 
 Při prvním spuštění vyber 2 pro češtinu. Jazyk změníš i později v Nastavení → Profil (05). V anglickém rozhraní vyber Setup → Profile. Stisknutím Enter ponecháš své jméno. Volba zůstane uložená i po restartu. Některé technické stavy, diagnostika a výstupy externích nástrojů mohou zůstat anglicky.
 
+## 0.12.0 · Getting started
+
+The optional first-run wizard checks local tools, helps add a server and enroll
+its SSH key, and offers an offline demo and theme selection. SSH and Docker
+tests require a selected server and confirmation. Docker is tested without
+sudo. Press Enter or 0 to skip. Reopen from Setup → Getting started (17).
+
+Průvodce se zobrazí po prvním nastavení jazyka a jména. Enter nebo 0 ho
+přeskočí. Znovu ho otevřeš přes Nastavení → Průvodce nastavením (17).
+Volbou 5 vyzkoušíš ukázku bez serveru. Test Dockeru běží bez sudo.
+
 ## 0.11.0 · Docker web access and live logs
 
 Open Docker manager → All containers → select a running web app → 7.

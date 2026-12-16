@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, vault, hub, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
+from . import __version__, onboarding, vault, hub, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -100,6 +100,7 @@ def main():
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--banner", action="store_true", help="Display banner only")
     args = parser.parse_args()
+    first_run = False
     try:
         data = load()
     except FileNotFoundError:
@@ -111,6 +112,7 @@ def main():
             print(render(data["theme"]))
             print("Initial setup / První nastavení")
             data = profile(data)
+            first_run = True
     except (ValueError, OSError) as exc:
         print(f"Cannot read configuration {config_path()}: {exc}", file=sys.stderr)
         return 2
@@ -122,6 +124,8 @@ def main():
         return 2
     with key_agent.Agent() as agent:
         agent.vault = vault.Vault()
+        if first_run:
+            data = onboarding.run(data,agent,choose_theme)
         return interactive(data, agent)
 
 def interactive(data, agent):
@@ -147,6 +151,7 @@ def interactive(data, agent):
             ("16", menus.tr(lang,"Secure Vault","Trezor SSH")),
             ("14", menus.tr(lang,"24h history","Historie 24 h")),
             ("15", menus.tr(lang,"Android notifications","Notifikace Android")),
+            ("17", menus.tr(lang,"Getting started","Průvodce nastavením")),
             ("00", words["exit"]),
         )
         used,choice=control.choose(data,cache,navigation,agent)
@@ -165,6 +170,9 @@ def interactive(data, agent):
             choice = hub.palette(options,lang,theme)
             if not choice:
                 continue
+        if choice=="17":
+            data = onboarding.run(data,agent,choose_theme)
+            continue
         if choice.lower() in ("lock","l"):
             agent.vault.lock()
             print(menus.tr(lang,"Vault locked","Trezor zamčen"))
