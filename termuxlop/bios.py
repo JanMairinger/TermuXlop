@@ -34,11 +34,15 @@ def palette(c, theme):
         if theme=="award-bios":
             background=c.COLOR_BLUE
         main = {"matrix":c.COLOR_GREEN,"minimal":c.COLOR_WHITE}.get(theme,c.COLOR_CYAN)
-        for i, (key, fg, bg) in enumerate((
+        specs = (
             ("main",main,background), ("normal",c.COLOR_WHITE,background),
             ("green",c.COLOR_GREEN,background), ("red",c.COLOR_RED,background),
             ("amber",c.COLOR_YELLOW,background), ("gray",c.COLOR_WHITE,background),
-            ("header",c.COLOR_BLUE,c.COLOR_CYAN) if theme=="award-bios" else ("header",c.COLOR_WHITE,c.COLOR_BLUE)),1):
+            ("header",c.COLOR_BLUE,c.COLOR_CYAN) if theme=="award-bios" else ("header",c.COLOR_WHITE,c.COLOR_BLUE))
+        if theme == "hi-tech":
+            from .neon import colors
+            specs = colors(c)
+        for i, (key, fg, bg) in enumerate(specs,1):
             if i < c.COLOR_PAIRS:
                 try:
                     c.init_pair(i,fg,bg)
@@ -77,7 +81,7 @@ def init(win,theme):
         pass
     win.keypad(True)
     pairs=palette(c,theme)
-    if theme=="award-bios" and "normal" in pairs:
+    if theme in ("award-bios","hi-tech") and "normal" in pairs:
         win.bkgd(" ",pairs["normal"])
     return c,pairs
 
@@ -113,7 +117,7 @@ def choice_screen(win,title,options,theme,subtitle):
         for y,note in enumerate(notes,1):
             put(win,y,1,note,p.get("main",0))
         start=2+len(notes)
-        if title in ("MAIN MENU","HLAVNÍ MENU"):
+        if theme != "hi-tech" and title in ("MAIN MENU","HLAVNÍ MENU"):
             rows = logo_rows(w - 2, max_rows=max(0, h - start - 8))
             if len(rows) > 1:
                 draw_logo(win, start, rows, p, c)
@@ -123,7 +127,10 @@ def choice_screen(win,title,options,theme,subtitle):
         for y,(number,label) in enumerate(options[first:first+visible],start):
             i=first+y-start
             attr=p.get("normal",0)
-            if i==selected:
+            if theme == "hi-tech":
+                attr = p.get("focus",c.A_REVERSE) if i==selected else p.get("tile",0)
+                label = ("▸ " if i==selected else "  ") + label
+            elif i==selected:
                 attr|=c.A_REVERSE|c.A_BOLD
             put(win,y,1,fit(f" {number:>2}  {label}",max(1,w-3)),attr)
         bar(win,h-1," ↑↓ Enter | 0 / Esc Back",p,c)

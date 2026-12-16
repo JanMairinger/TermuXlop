@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Optional BIOS panels from cached measurements and local SSH key status."""
 import time
-from . import bios, monitor, menus, dashboard_live
+from . import hub, bios, monitor, menus, dashboard_live
 from .docker_ui import fit
 
 METRICS = (("cpu_pct","CPU"),("memory_pct","RAM"),("disk_pct","DSK"))
@@ -29,6 +29,7 @@ def record(state,profiles,cache):
         if data.get("checked") is not None:
             events.append((stamp(data),profile["name"],data.get("state","UNKNOWN")))
             dashboard_live.record(state,monitor.identity(profile),data)
+            hub.sample(state,profile,data,health(data))
     del events[:-40]
 
 def key_snapshot(state,agent,profiles):

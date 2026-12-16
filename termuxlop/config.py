@@ -5,12 +5,13 @@ import tempfile
 import stat
 from pathlib import Path
 
-DEFAULT = {"name": "User", "language": "en", "theme": "ice-blue"}
+DEFAULT = {"name": "User", "language": "en", "theme": "hi-tech"}
 THEMES = {
     "ice-blue": ("0;191;255", "131;239;255"),
     "matrix": ("0;200;90", "150;255;170"),
     "minimal": ("235;235;235", "235;235;235"),
     "award-bios": ("90;220;255", "255;230;80"),
+    "hi-tech": ("46;232;242", "183;150;255"),
 }
 
 def config_path():
@@ -65,6 +66,8 @@ def private_write(path, data):
             json.dump(data, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
             handle.flush()
+            if os.fstat(handle.fileno()).st_size > 1048576:
+                raise ValueError("Configuration exceeds 1 MiB")
             os.fsync(handle.fileno())
         os.replace(tmp, path)
     finally:

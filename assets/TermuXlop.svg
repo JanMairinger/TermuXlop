@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 164" role="img" aria-label="TermuXlop">
+ <title>TermuXlop</title>
+ <defs>
+  <linearGradient id="a" x2="1" y2="1"><stop stop-color="#69ffe0"/><stop offset="1" stop-color="#20c8ff"/></linearGradient>
+  <linearGradient id="b" x2="1" y2="1"><stop stop-color="#c1afff"/><stop offset="1" stop-color="#8864ff"/></linearGradient>
+ </defs>
+ <rect width="640" height="164" rx="26" fill="#0b1019"/>
+ <g transform="translate(30 34)">
+  <path fill="url(#b)" d="M0 0h32l19 24-16 20zM61 72l16-20 35 44H80z"/>
+  <path fill="url(#a)" d="M0 96 76 0h36L36 96z"/>
+ </g>
+ <g fill="none" stroke="#f4f8ff" stroke-width="10" stroke-linejoin="round" transform="translate(165 48) scale(.93 1)">
+  <path d="M0 5H56M28 5V66M97 56C82 70 54 65 54 42C54 12 96 10 96 40H55M114 66V21M114 42Q117 20 137 21M151 66V21M151 39C151 16 185 13 185 36V66M185 39C185 16 219 13 219 36V66M237 20V47C237 73 274 69 274 45M274 20V66"/>
+  <path stroke="url(#a)" d="M289 2 336 66M336 2 289 66"/>
+  <path d="M351 0V66M414 43A22 22 0 1 1 370 43A22 22 0 1 1 414 43M432 21V85M432 43C432 13 475 13 475 43S432 72 432 43" transform="translate(-1 0)"/>
+ </g>
+</svg>

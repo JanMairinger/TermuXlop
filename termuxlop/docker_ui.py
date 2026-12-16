@@ -62,6 +62,9 @@ def panel(lines, theme, width=None):
     width = max(4, width if width is not None else shutil.get_terminal_size((66, 24)).columns - 1)
     inner = width - 2
     border = lambda t: color(t, primary)
+    if theme == "hi-tech":
+        return "\n".join([border("◢ "+fit(line,inner)) if i==0 else color("  "+fit(line,inner),WHITE)
+                          for i,line in enumerate(lines)] + [color("─"*width,accent)])
     result = [border("╔" + "═"*inner + "╗")]
     for i, line in enumerate(lines):
         result.append(border("║") + color(fit(line, inner), accent if i == 0 else WHITE) + border("║"))

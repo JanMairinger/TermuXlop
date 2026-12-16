@@ -9,13 +9,19 @@ def tr(lang, en, cs):
 
 def heading(title, theme):
     primary, accent = THEMES[theme]
+    if theme == "hi-tech":
+        print("\n" + color("◢◢ ", accent) + color(title, primary, True))
+        return
     print("\n" + color("╭── " + title, primary))
 
 def option(number, title, theme):
+    if theme == "hi-tech":
+        print(color(f"  {number:>2}  ", THEMES[theme][1], True) + title)
+        return
     print("│ " + color(number, THEMES[theme][0]) + "  " + title)
 
 def finish(theme):
-    print(color("╰──", THEMES[theme][0]))
+    print(color(" ━━━━━━" if theme == "hi-tech" else "╰──", THEMES[theme][0]))
 
 def field(lang, en, cs, previous=""):
     prompt = tr(lang, en, cs)
@@ -33,7 +39,7 @@ def edit_entry(kind, lang, old=None):
         user = field(lang, "SSH username", "SSH uživatel", old.get("user", ""))
         port = field(lang, "Port", "Port", str(old.get("port", 22)))
         key = field(lang, "Private key path (optional, '-' clears)", "Cesta ke klíči (volitelná, '-' vymaže)", old.get("key", ""))
-        return tools.ssh_profile(dict(name=name, host=target, user=user, port=port, key="" if key == "-" else key))
+        return tools.ssh_profile(dict(old, name=name, host=target, user=user, port=port, key="" if key == "-" else key))
     from getpass import getpass
     command = getpass(tr(lang, "Command (hidden input; no secrets; Enter keeps old): ",
                          "Příkaz (skrytý vstup; bez tajných údajů; Enter ponechá původní): ")).strip() or old.get("command", "")
@@ -41,14 +47,28 @@ def edit_entry(kind, lang, old=None):
     return tools.app_profile(dict(name=name, command=command))
 
 def index_for(entries, lang):
-    for i, entry in enumerate(entries, 1):
-        print(f"{i:02}  {entry['name']}")
-    value = input(tr(lang, "Number (Enter cancels): ", "Číslo (Enter zruší): ")).strip()
-    if not value:
-        return None
-    if not value.isascii() or not value.isdigit() or not 1 <= int(value) <= len(entries):
-        raise ValueError(tr(lang, "Invalid number", "Neplatné číslo"))
-    return int(value) - 1
+    query = ""
+    while True:
+        visible = set()
+        for i, entry in enumerate(entries, 1):
+            if query and not any(query in str(v).casefold() for v in
+                    (entry["name"],entry.get("host",""),entry.get("user",""),
+                     entry.get("group",""),*entry.get("tags",[]))):
+                continue
+            visible.add(i)
+            print(f"{i:02}  {entry['name']}")
+        if not visible:
+            print(tr(lang, "No matches", "Žádné výsledky"))
+        value = input(tr(lang, "Number, /search, / for all, Enter to cancel: ",
+                         "Číslo, /hledat, / pro vše, Enter zruší: ")).strip()
+        if not value:
+            return None
+        if value.startswith("/"):
+            query = value[1:].strip().casefold()
+            continue
+        if not value.isascii() or not value.isdigit() or int(value) not in visible:
+            raise ValueError(tr(lang, "Invalid number", "Neplatné číslo"))
+        return int(value) - 1
 
 def profiles(kind, lang, theme):
     title = tr(lang, "SSH manager", "Správce SSH") if kind == "servers" else tr(lang, "Applications", "Aplikace")

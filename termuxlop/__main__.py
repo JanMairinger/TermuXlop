@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
+from . import __version__, hub, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -61,8 +61,12 @@ def profile(data):
 
 def choose_theme(data):
     names = list(THEMES)
+    labels = {"ice-blue":"Retro · Ice Blue", "hi-tech":"Hi-Tech", "matrix":"Matrix",
+              "minimal":"Minimal", "award-bios":"Award BIOS"}
     for i, name in enumerate(names, 1):
-        print(f"{i}) {color(name, THEMES[name][0])}")
+        mark = "◆" if name == data["theme"] else " "
+
+        print(f"{mark} {i}  {color(labels[name], THEMES[name][0])}  {color('━━', THEMES[name][1])}")
     choice = input("Theme / Motiv [Enter = back]: ").strip()
     if choice in {str(i) for i in range(1, len(names)+1)}:
         result = dict(data, theme=names[int(choice)-1])
@@ -124,12 +128,7 @@ def interactive(data, agent):
     navigation = {}
     while True:
         words = TEXT[data["language"]]
-        primary, accent = THEMES[data["theme"]]
-        clear()
-        print(render(data["theme"]))
-        print(f'\n{words["welcome"]}, {data["name"]}')
         lang, theme = data["language"], data["theme"]
-        menus.heading(menus.tr(lang, "MAIN MENU", "HLAVNÍ MENU"), theme)
         options = (
             ("01", words["system"]),
             ("02", menus.tr(lang, "SSH manager", "Správce SSH")),
@@ -143,16 +142,44 @@ def interactive(data, agent):
             ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
             ("11", menus.tr(lang, "SSH key manager", "Správce SSH klíčů")),
             ("12", menus.tr(lang, "AI model manager", "Správce AI modelů")),
+            ("13", "Server Hub"),
+            ("14", menus.tr(lang,"24h history","Historie 24 h")),
+            ("15", menus.tr(lang,"Android notifications","Notifikace Android")),
             ("00", words["exit"]),
         )
-        for number,title in options:
-            menus.option(number,title,theme)
-        menus.finish(theme)
         used,choice=control.choose(data,cache,navigation,agent)
+        clear()
         if not used:
+            print(render(theme))
+            print(f'\n{words["welcome"]}, {data["name"]}')
+            menus.heading(menus.tr(lang, "MAIN MENU", "HLAVNÍ MENU"), theme)
+            for number,title in options:
+                menus.option(number,title,theme)
+            menus.option("/",menus.tr(lang,"Search","Hledat"),theme)
+            menus.finish(theme)
             choice=input(f'\n{words["select"]}: ').strip()
+        if choice == "/":
+            choice = hub.palette(options,lang,theme)
+            if not choice:
+                continue
+        if choice in ("13","14","15"):
+            try:
+                if choice=="13":
+                    hub.servers(lang,theme)
+                    continue
+                if choice=="14":
+                    hub.history_view(navigation,lang,theme)
+                else:
+                    hub.toggle(navigation,lang)
+            except (OSError,ValueError,TypeError,KeyError) as exc:
+                print(data_ui.value_text(exc))
+            menus.pause(lang)
+            continue
         if choice in ("0", "00"):
             return 0
+        if theme == "hi-tech" and used and choice.startswith("C"):
+            ai_menu.launch(choice[1:],lang,theme,cache,navigation)
+            continue
         if choice in ("1", "01"):
             system_info(lang,theme)
         elif choice in ("2", "02"):

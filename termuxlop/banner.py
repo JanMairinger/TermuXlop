@@ -75,6 +75,39 @@ def logo_rows(width, max_rows=None):
     return ((('TERMU'[:width], 'main'), ('XLOP'[:max(0, width - 5)], 'accent')),)
 
 
+def _emblem():
+    """Rasterize two diagonal ribbons into 2×4-dot terminal cells."""
+    dots = ((1,8),(2,16),(4,32),(64,128))
+    rows = []
+    for y in range(0,16,4):
+        row = []
+        for x in range(0,22,2):
+            mask = 0
+            role = "accent"
+            for dy, pair in enumerate(dots):
+                for dx, bit in enumerate(pair):
+                    u, v = x+dx, y+dy
+                    if 15 <= u+v <= 21:
+                        mask |= bit
+                        role = "main"
+                    elif 0 <= u-v <= 5 and abs(u+v-18) >= 7:
+                        mask |= bit
+            row.append((chr(0x2800+mask) if mask else " ",role))
+        rows.append(tuple(row))
+    return tuple(rows)
+
+
+_EMBLEM = _emblem()
+
+
+def wordmark(width, height=9):
+    """Keep the product name intact even on small mobile screens."""
+    name = (("TermuXlop"[:max(0,width)], "normal"),)
+    if height < 5 or width < 11:
+        return (name,)
+    return (*_EMBLEM, name)
+
+
 def color(text, rgb, bold=False):
     if not sys.stdout.isatty() or "NO_COLOR" in os.environ or os.environ.get("TERM") == "dumb":
         return text
@@ -84,6 +117,15 @@ def color(text, rgb, bold=False):
 def render(theme="ice-blue", width=None):
     width = max(1, width if width is not None else shutil.get_terminal_size((80, 24)).columns)
     blue, ice = THEMES[theme]
+    if theme == "hi-tech":
+        lines = []
+        inks = {"main":blue, "accent":ice, "normal":"226;240;255"}
+        rows = wordmark(width)
+        for row in rows:
+            padding = " "*((width-sum(len(text) for text,_ in row))//2)
+            lines.append(padding+"".join(color(text,inks[role],role=="normal") for text,role in row))
+        lines.append(color(("v"+__version__)[:width].center(width),ice))
+        return "\n".join(lines)
     ink = {"ice-blue": "92;210;255", "matrix": "85;255;135"}.get(theme, blue)
     result = []
     for row in logo_rows(width):

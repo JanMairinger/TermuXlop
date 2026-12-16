@@ -8,7 +8,7 @@ def tabs(lang):
     tr=menus.tr
     return [
         (tr(lang,"Dashboard","Přehled"), []),
-        (tr(lang,"Servers","Servery"), [("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů")),("11",tr(lang,"SSH key manager","Správce SSH klíčů"))]),
+        (tr(lang,"Servers","Servery"), [("13","Server Hub"),("14",tr(lang,"24h history","Historie 24 h")),("15",tr(lang,"Notifications","Notifikace")),("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů")),("11",tr(lang,"SSH key manager","Správce SSH klíčů"))]),
         ("Docker", [("09",tr(lang,"Docker manager","Správce Dockeru"))]),
         ("AI", [("12",tr(lang,"AI model manager","Správce AI modelů"))]),
         (tr(lang,"Tools","Nástroje"), [("01",tr(lang,"Local system","Místní systém")),("03",tr(lang,"Network tools","Síťové nástroje")),("04",tr(lang,"Applications","Moje aplikace"))]),
@@ -117,6 +117,13 @@ def draw_dashboard(win, lang, profiles, cache, selected, p, c, state=None):
 def screen(win,lang,theme,username,profiles,cache,state):
     c,p=bios.init(win,theme)
     groups=tabs(lang)
+    if theme == "hi-tech":
+        from . import neon, ai_models, ai_menu
+        groups[3] = ("AI", ai_menu.center_options(lang))
+        state["engine"] = dict(ai_models.local_engines()).get("llama-server","NOT FOUND") != "NOT FOUND"
+        if not state.get("intro_seen"):
+            state["intro_seen"] = True
+            neon.startup(win,p,c)
     tab=max(0,min(len(groups)-1,state.get("tab",0)))
     selected=state.get("dashboard_selected",0) if tab==0 else 0
     while True:
@@ -125,30 +132,38 @@ def screen(win,lang,theme,username,profiles,cache,state):
             raise c.error("Terminal too small")
         win.erase()
         width=w-2
-        bios.bar(win,0," TERMUXLOP CONTROL CENTER | v"+__version__,p,c)
-        title=groups[tab][0]
-        nav=" ".join(("["+n+"]") if i==tab else n for i,(n,_) in enumerate(groups))
-        bios.put(win,1,1,nav if len(nav)<=width else f"< {title} ({tab+1}/{len(groups)}) >",p.get("main",0)|c.A_BOLD)
-        state["tab"]=tab
-        if tab==0:
-            selected=max(0,min(selected,len(profiles)-1))
-            state["dashboard_selected"]=selected
-            visible=draw_dashboard(win,lang,profiles,cache,selected,p,c,state)
-            bios.bar(win,h-2,menus.tr(lang," R Refresh | A Auto | D Docker | Enter Detail"," R Obnovit | A Auto | D Docker | Enter Detail"),p,c)
+        if theme == "hi-tech":
+            total = len(groups[tab][1]) if tab else len(profiles)
+            selected = max(0, min(selected, total-1))
+            state["tab"] = tab
+            if not tab:
+                state["dashboard_selected"] = selected
+            visible = neon.draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, c)
         else:
-            bios.put(win,2,1,username,p.get("normal",0))
-            options=groups[tab][1]
-            visible=max(1,h-6)
-            selected=max(0,min(selected,len(options)-1))
-            first=(selected//visible)*visible
-            bios.bar(win,3," "+title.upper(),p,c)
-            for y,(number,label) in enumerate(options[first:first+visible],4):
-                attr=p.get("normal",0)
-                if first+y-4==selected:
-                    attr|=c.A_REVERSE|c.A_BOLD
-                bios.put(win,y,1,fit(f" {number}  {label}",width),attr)
-            bios.bar(win,h-2," Enter Open | 0 Exit",p,c)
-        bios.bar(win,h-1," ← → Tabs | ↑ ↓ Select | Esc Exit",p,c)
+            bios.bar(win,0," TERMUXLOP CONTROL CENTER | v"+__version__,p,c)
+            title=groups[tab][0]
+            nav=" ".join(("["+n+"]") if i==tab else n for i,(n,_) in enumerate(groups))
+            bios.put(win,1,1,nav if len(nav)<=width else f"< {title} ({tab+1}/{len(groups)}) >",p.get("main",0)|c.A_BOLD)
+            state["tab"]=tab
+            if tab==0:
+                selected=max(0,min(selected,len(profiles)-1))
+                state["dashboard_selected"]=selected
+                visible=draw_dashboard(win,lang,profiles,cache,selected,p,c,state)
+                bios.bar(win,h-2,menus.tr(lang," R Refresh | A Auto | D Docker | Enter Detail"," R Obnovit | A Auto | D Docker | Enter Detail"),p,c)
+            else:
+                bios.put(win,2,1,username,p.get("normal",0))
+                options=groups[tab][1]
+                visible=max(1,h-6)
+                selected=max(0,min(selected,len(options)-1))
+                first=(selected//visible)*visible
+                bios.bar(win,3," "+title.upper(),p,c)
+                for y,(number,label) in enumerate(options[first:first+visible],4):
+                    attr=p.get("normal",0)
+                    if first+y-4==selected:
+                        attr|=c.A_REVERSE|c.A_BOLD
+                    bios.put(win,y,1,fit(f" {number}  {label}",width),attr)
+                bios.bar(win,h-2," Enter Open | 0 Exit",p,c)
+            bios.bar(win,h-1," / Find | ← → Tabs | ↑ ↓ Select | Esc Exit",p,c)
         win.refresh()
         auto=tab==0 and bool(profiles) and bool(state.get("auto",0))
         if auto and dashboard_live.due(state,time.monotonic()):
@@ -157,12 +172,29 @@ def screen(win,lang,theme,username,profiles,cache,state):
         key=win.getch()
         if key==-1:
             continue
+        if key == ord("/"):
+            return ("action","/")
         if key in (27,ord("q"),ord("0")):
             return ("action","00")
+        if theme == "hi-tech" and not tab and not profiles and key in map(ord, "sdtSDT"):
+            tab = {"s":1, "d":2, "t":5}[chr(key).lower()]
+            selected = 0
+            continue
+        if theme == "hi-tech" and tab == 3 and ord("1") <= key <= ord("7"):
+            return ("action",groups[tab][1][key-ord("1")][0])
         if key in (c.KEY_LEFT,c.KEY_RIGHT,9):
             tab=(tab+(-1 if key==c.KEY_LEFT else 1))%len(groups)
             selected=state.get("dashboard_selected",0) if tab==0 else 0
             continue
+        if theme == "hi-tech" and not tab and profiles:
+            if key in (ord("g"),ord("G")):
+                state["graphs"] = not state.get("graphs")
+                continue
+            if key == ord("!"):
+                indices = [i for _,i,_ in neon.alerts(profiles,cache)]
+                if indices:
+                    selected = indices[(indices.index(selected)+1)%len(indices)] if selected in indices else indices[0]
+                continue
         if key in (ord("a"),ord("A")) and tab==0:
             dashboard_live.cycle(state)
             continue
@@ -211,10 +243,12 @@ def choose(data,cache,state,agent=None):
     for key in list(cache):
         if key not in valid:
             del cache[key]
-    histories=state.get("history",{})
-    for key in list(histories):
-        if key not in valid:
-            del histories[key]
+    state["language"] = lang
+    for field in ("history","day","notified"):
+        histories=state.get(field,{})
+        for key in list(histories):
+            if key not in valid:
+                del histories[key]
     dashboard_extra.key_snapshot(state,agent,profiles)
     dashboard_live.complete(state)
     while True:

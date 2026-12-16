@@ -1,3 +1,5 @@
+![TermuXlop](assets/TermuXlop.svg)
+
 # TermuXlop
 
 **Your terminal. Your rules.**
@@ -6,17 +8,42 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 
 **Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
 
-## 0.6.0
+## 0.9.0
 
-TermuXlop 0.6.0 brings a dedicated SSH key manager, responsive server monitoring, and remote Docker views. Local AI and infrastructure tools are optional and experimental. See [the changelog](CHANGELOG.md) for the tested configurations and limitations.
+Press / in the control center or plain main menu, search for a main action and enter its number.
+The Servers tab also contains the three new actions.
+
+- **13 Server Hub** lists favorites first. Search with `/text`, filter favorites with `/*`, or reset with `/`. Select the original number, then 1 to connect, 2 to toggle the star, or 3 for group and comma-separated tags (up to 16). Enter keeps a field and `-` clears it. Add and remove profiles in SSH manager (02). Older versions may discard these optional fields when saving profiles.
+- **14 History** shows up to 24 hours of readings in this session. Use R or A on the dashboard to collect data. Minute buckets retain peaks and failed check counts. Hourly rows show maxima for CPU, RAM, disk, CPU temperature if available, and receive/transmit rates between successive readings. Hours without data are omitted. Closing the app clears history.
+- **15 Android notifications** toggles alerts for this session. Install the Termux:API companion from the same source as Termux, run `pkg install termux-api`, and allow notifications. Enabling sends a test. Server names and alert details may be visible on the lock screen. Changes in SSH failures, resource warnings and recoveries trigger notifications only when new samples arrive. There is no background service.
+
+## 0.8.0
+
+- Hi-Tech startup animation takes about half a second. Press any key to skip or set `TERMUXLOP_ANIMATION=0`.
+- G switches between meters and CPU, memory and disk history. A cycles automatic refresh (5, 15, 30, 60 seconds or off). R refreshes once. History holds up to 60 samples per server in memory. Dots mark missing readings.
+- ! cycles through current alerts across all pages. Critical readings (90% or higher) come first, then SSH failures, then warnings (80% or higher). Alerts clear on recovery and stay inside the dashboard.
+- The Hi-Tech AI tab offers seven direct shortcuts (1–7) and checks for llama-server locally. Opening the tab does not load a model or query a remote service.
+
+## 0.7.0
+
+Hi-Tech is the default for new installations. Existing settings are preserved.
+Choose Setup → Theme → Hi-Tech (5) or Retro · Ice Blue (1) for the original
+binary design. In plain mode use 06. With no profiles, S, D and T jump to
+Servers, Docker and Setup on the Hi-Tech dashboard. Use ←/→ or Tab for all tabs.
+R refreshes snapshots, A cycles automatic refresh and D toggles Docker metrics
+when servers are configured. The timestamp is the last measurement.
+
+
+TermuXlop includes a dedicated SSH key manager, responsive server monitoring, and remote Docker views. Local AI and infrastructure tools are optional and experimental. See [the changelog](CHANGELOG.md) for the tested configurations and limitations.
 
 - Ice Blue Unicode banner with true-color ANSI output and a compact fallback.
 - First-run setup: display name and language (English / Czech).
-- Editable profile and four themes: Ice Blue, Matrix, Minimal and Award BIOS.
+- Editable profile and five themes: Hi-Tech, Retro · Ice Blue, Matrix, Minimal and Award BIOS.
 - Local system information and version / banner commands.
 - SSH profile manager: add, edit, delete and connect via OpenSSH; optional identity file path, no stored passwords.
 - Network tools: ping, DNS resolution, single TCP port check, local interfaces (Android may restrict visibility).
 - Application launcher: user-owned commands with arguments, explicit confirmation before execution; no implicit shell.
+- In numbered profile pickers, type `/text` to filter by name, host or SSH username. Original numbers stay valid for visible entries. Use `/` to show all or Enter to cancel.
 - Remote Docker manager: list containers, CPU/RAM snapshot, last 100 log lines, images, Compose projects, disk usage and Docker version; explicitly confirmed start/stop/restart.
 - Read-only GitHub main revision check; updates remain manual.
 - No required account, root, telemetry, external Python dependencies or XLOP infrastructure.

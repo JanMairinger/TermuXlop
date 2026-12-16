@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.0
+
+- Server Hub with favorites, groups, tags and filtered SSH selection.
+- Search main actions with / in curses and plain mode.
+- In-memory 24-hour monitoring summaries and optional Termux:API alerts.
+
+## 0.8.2
+
+- New X emblem, single-line mobile wordmark and vector logo in assets/TermuXlop.svg.
+
+## 0.8.1
+
+- Responsive Hi-Tech wordmark with a contrasting X, stacked mobile lettering and a mixed-case header. Retro is unchanged.
+
+## 0.8.0
+
+- Hi-Tech startup animation takes about half a second. Press any key to skip or set `TERMUXLOP_ANIMATION=0`.
+- G switches between meters and CPU, memory and disk history. A cycles automatic refresh (5, 15, 30, 60 seconds or off). R refreshes once. History holds up to 60 samples per server in memory. Dots mark missing readings.
+- ! cycles through current alerts across all pages. Critical readings (90% or higher) come first, then SSH failures, then warnings (80% or higher). Alerts clear on recovery and stay inside the dashboard.
+- The Hi-Tech AI tab offers seven direct shortcuts (1–7) and checks for llama-server locally. Opening the tab does not load a model or query a remote service.
+
+## 0.7.0
+
+- Hi-Tech dashboard with responsive server cards, snapshot times and colored meters.
+- New terminal banner, menus and palette. Retro preserves the ice-blue setting.
+- Filter numbered profile lists with /text. Clear with / or cancel with Enter.
+
 ## 0.6.0
 
 - SSH: a single key manager for existing keys and generated encrypted Ed25519 keys.

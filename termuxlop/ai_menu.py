@@ -111,16 +111,34 @@ def menu(lang,theme,cache=None,state=None):
             choice=input("> ").strip()
         if choice in ("","0","00"):
             return
-        if choice=="7":
-            infra_menu.menu(lang,theme)
-            continue
-        if choice in ("5","6"):
-            ai_local_menu.menu(lang,theme,cache,state,quick=choice=="6")
-            continue
-        action={"1":local_files,"2":local_api,"3":ssh_api,"4":endpoints}.get(choice)
-        if action:
-            try:
-                action(lang,theme)
-            except (ValueError,OSError,KeyError,TypeError) as exc:
-                print(tr(lang,"Error: ","Chyba: ")+data_ui.value_text(exc))
-            menus.pause(lang)
+        launch(choice,lang,theme,cache,state)
+
+
+def center_options(lang):
+    tr = menus.tr
+    return [
+        ("C6",tr(lang,"Quick chat","Rychlý chat")),
+        ("C5",tr(lang,"Local runtime","Místní AI")),
+        ("C1",tr(lang,"GGUF & engines","GGUF a enginy")),
+        ("C2",tr(lang,"Local API","Místní API")),
+        ("C3",tr(lang,"API via SSH","API přes SSH")),
+        ("C4",tr(lang,"API profiles","API profily")),
+        ("C7",tr(lang,"Memory & Git","Paměť a Git")),
+    ]
+
+
+def launch(choice,lang,theme,cache,state):
+    tr = menus.tr
+    if choice=="7":
+        infra_menu.menu(lang,theme)
+        return
+    if choice in ("5","6"):
+        ai_local_menu.menu(lang,theme,cache,state,quick=choice=="6")
+        return
+    action={"1":local_files,"2":local_api,"3":ssh_api,"4":endpoints}.get(choice)
+    if action:
+        try:
+            action(lang,theme)
+        except (ValueError,OSError,KeyError,TypeError) as exc:
+            print(tr(lang,"Error: ","Chyba: ")+data_ui.value_text(exc))
+        menus.pause(lang)

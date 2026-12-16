@@ -44,8 +44,21 @@ def ssh_profile(data):
     key = data.get("key", "")
     if not isinstance(key, str) or len(key) > 1024 or (key and not key.isprintable()):
         raise ValueError("Invalid key path")
-    return {"name": label(data["name"]), "host": host(data["host"]),
+    profile = {"name": label(data["name"]), "host": host(data["host"]),
             "user": user, "port": port(data["port"]), "key": key}
+
+    if not isinstance(data.get("favorite",False),bool):
+        raise ValueError("Invalid favorite")
+    if data.get("favorite"):
+        profile["favorite"] = True
+    if data.get("group"):
+        profile["group"] = label(data["group"])
+    tags = data.get("tags",[])
+    if not isinstance(tags,list) or len(tags)>16:
+        raise ValueError("Invalid tags (max 16)")
+    if tags:
+        profile["tags"] = [label(tag) for tag in tags]
+    return profile
 
 def ssh_args(data, *, agent=None):
     data = ssh_profile(data)
