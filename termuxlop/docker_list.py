@@ -85,10 +85,37 @@ class SafeOutput:
     def __init__(self, output):
         self.output = output
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.state = ""
 
     def write(self, data):
-        text = self.decoder.decode(data)
-        self.output.write("".join(c if c.isprintable() or c in "\n\t" else "" for c in text).encode("utf-8"))
+        # Consume complete escape sequences even across split SSH reads.
+        visible = []
+        for ch in self.decoder.decode(data):
+            if ch in "\r\n":
+                self.state = ""
+            elif ch == "\x1b":
+                self.state = "esc"
+                continue
+            elif ch == "\x9b" or (self.state=="esc" and ch=="["):
+                self.state = "csi"
+                continue
+            elif ch == "\x9d" or (self.state=="esc" and ch=="]"):
+                self.state = "osc"
+                continue
+            elif self.state=="osc":
+                if ch in "\x07\x9c":
+                    self.state = ""
+                continue
+            elif self.state=="csi":
+                if "@" <= ch <= "~":
+                    self.state = ""
+                continue
+            elif self.state=="esc":
+                self.state = ""
+                continue
+            if ch.isprintable() or ch in "\n\t":
+                visible.append(ch)
+        self.output.write("".join(visible).encode("utf-8"))
 
     def flush(self):
         self.output.flush()

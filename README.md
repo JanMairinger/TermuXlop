@@ -14,6 +14,27 @@ English and Czech are available at first launch. To switch later, open Setup →
 
 Při prvním spuštění vyber 2 pro češtinu. Jazyk změníš i později v Nastavení → Profil (05). V anglickém rozhraní vyber Setup → Profile. Stisknutím Enter ponecháš své jméno. Volba zůstane uložená i po restartu. Některé technické stavy, diagnostika a výstupy externích nástrojů mohou zůstat anglicky.
 
+## 0.11.0 · Docker web access and live logs
+
+Open Docker manager → All containers → select a running web app → 7.
+Choose a published TCP mapping and confirm the local port. Option 1 tries
+`termux-open-url` and also prints the URL. Option 2 opens the tunnel only.
+Keep the screen open, then press Enter to stop listening. If a port is busy,
+select another local port. Option 8 streams the last 100 lines and new logs
+until Ctrl+C. Terminal color codes are stripped, but logs can contain secrets.
+
+Správce Dockeru → Všechny kontejnery → vyber aplikaci → 7. Pro mapování
+`127.0.0.1:3033->3001/tcp` ponech port 3033, zvol 1 pro prohlížeč nebo
+2 pro samotný tunel. Pokud port zabírá jiný tunel, zadej třeba 4033.
+Enter ukončí naslouchání. Volba 8 zobrazí živé logy, Ctrl+C sledování zastaví.
+
+The target is always server loopback. Only explicit IPv4 loopback or wildcard
+TCP mappings are offered. Check the displayed destination before connecting.
+HTTPS is suggested for container ports 443 and 8443. SSH must allow local
+forwarding. Other apps on the phone may access localhost during the session.
+Closing a listener does not necessarily terminate already connected clients
+on a shared SSH connection. Exit Docker manager to close the shared session.
+
 ## 0.10.0 · Docker catalog
 
 Choose Docker manager (09), select the SSH server, then choose 14. Unlock any

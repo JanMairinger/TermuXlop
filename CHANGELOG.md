@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- Open a published Docker web app through a temporary loopback SSH tunnel from
+  container details or after deployment. Choose an alternate phone port if busy.
+- Follow live Docker logs and remove ANSI sequences across streamed chunks.
+
 ## 0.10.0
 
 - Improved Czech navigation, AI, Docker and SSH vault prompts in plain and curses modes.

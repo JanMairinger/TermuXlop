@@ -88,6 +88,10 @@ def menu(profile,lang,theme,sudo,session):
     row = next((r for r in containers if r["name"]==name),None)
     if row and row["state"]=="running":
         print(name, "·", row["status"], "·", url)
+        if row.get("ports") and input(tr(lang,"Open via SSH? [y/N] ",
+                "Otevřít přes SSH? [a/N] ")).strip().lower() in ("a","ano","y","yes"):
+            from . import docker_web
+            docker_web.menu(profile,row,lang,session)
     else:
         print(tr(lang,"Running state not confirmed. Check logs.",
                  "Běh nepotvrzen. Zkontroluj logy."),row["status"] if row else "")

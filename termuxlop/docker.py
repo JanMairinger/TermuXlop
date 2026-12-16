@@ -2,10 +2,11 @@
 """Remote Docker CLI over an existing user-selected OpenSSH profile."""
 import re
 import shlex
-from . import tools, menus, docker_list, docker_ui, bios, data_ui, docker_views
+from . import tools, menus, docker_web, docker_list, docker_ui, bios, data_ui, docker_views
 from .ssh_session import SSHSession
 
 CONTAINER_ACTIONS = {
+    "live": ["logs", "--follow", "--tail", "100"],
     "logs": ["logs", "--tail", "100"],
     "inspect": ["inspect", "--type", "container", "--format", (
         "Name: {{.Name}}\nID: {{.Id}}\nImage: {{.Config.Image}}\n"
@@ -108,6 +109,8 @@ def detail(profile, row, lang, theme, sudo, session):
         ("4","start","Start","Spustit"),
         ("5","stop","Stop","Zastavit"),
         ("6","restart","Restart","Restartovat"),
+        ("7","web","Browser / SSH tunnel","Prohlížeč / SSH tunel"),
+        ("8","live","Live logs","Živé logy"),
     )
     while True:
         docker_ui.clear()
@@ -132,10 +135,20 @@ def detail(profile, row, lang, theme, sudo, session):
         approved=action not in MUTATIONS or confirm(lang,profile,action,row["id"],row["name"])
         if not approved:
             continue
-        if action == "logs":
+        if action in ("logs","live"):
             print(tr(lang, "Logs may contain secrets. Do not share them.", "Logy mohou obsahovat tajné údaje. Nesdílej je."))
         try:
+            if action=="web":
+                docker_web.menu(profile,row,lang,session)
+                menus.pause(lang)
+                continue
+            if action=="live":
+                print(tr(lang,"Ctrl+C stops following","Ctrl+C ukončí sledování"),flush=True)
             code=show_result(profile,action,lang,theme,row["id"],sudo=sudo,confirmed=approved,session=session)
+        except KeyboardInterrupt:
+            if action in ("live","web"):
+                continue
+            raise
         except (ValueError,OSError) as exc:
             print(tr(lang,"Error: ","Chyba: ")+str(exc))
             menus.pause(lang)

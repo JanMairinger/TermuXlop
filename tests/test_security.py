@@ -118,4 +118,4 @@ class SecurityTests(unittest.TestCase):
         for b in data:
             safe.write(bytes([b]))
         safe.finish()
-        self.assertEqual(out.getvalue().decode(),"hello ]52;c;evil\nčau 31m")
+        self.assertEqual(out.getvalue().decode(),"hello \nčau ")

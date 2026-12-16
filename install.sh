@@ -17,7 +17,7 @@ for file in __init__.py __main__.py ai_commander.py ai_diagnostics.py ai_discove
     ai_local_menu.py ai_menu.py ai_models.py ai_router.py ai_runtime.py \
     banner.py catalog.py hub.py vault.py neon.py bios.py config.py control.py dashboard_extra.py \
     dashboard_live.py data_ui.py docker.py docker_list.py docker_ui.py \
-    docker_views.py infra_memory.py infra_menu.py key_agent.py key_menu.py \
+    docker_views.py docker_web.py infra_memory.py infra_menu.py key_agent.py key_menu.py \
     menus.py monitor.py network_views.py secure_access.py ssh_session.py \
     tools.py; do
     install -m 644 "$src/termuxlop/$file" "$app/termuxlop/$file"
