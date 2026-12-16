@@ -4,7 +4,7 @@ import os
 import platform
 import shutil
 import sys
-from . import __version__, hub, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
+from . import __version__, vault, hub, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
 
@@ -121,6 +121,7 @@ def main():
         print("Interactive terminal required.", file=sys.stderr)
         return 2
     with key_agent.Agent() as agent:
+        agent.vault = vault.Vault()
         return interactive(data, agent)
 
 def interactive(data, agent):
@@ -143,6 +144,7 @@ def interactive(data, agent):
             ("11", menus.tr(lang, "SSH key manager", "Správce SSH klíčů")),
             ("12", menus.tr(lang, "AI model manager", "Správce AI modelů")),
             ("13", "Server Hub"),
+            ("16", menus.tr(lang,"Secure Vault","Trezor SSH")),
             ("14", menus.tr(lang,"24h history","Historie 24 h")),
             ("15", menus.tr(lang,"Android notifications","Notifikace Android")),
             ("00", words["exit"]),
@@ -158,14 +160,23 @@ def interactive(data, agent):
             menus.option("/",menus.tr(lang,"Search","Hledat"),theme)
             menus.finish(theme)
             choice=input(f'\n{words["select"]}: ').strip()
+            agent.vault.touch()
         if choice == "/":
             choice = hub.palette(options,lang,theme)
             if not choice:
                 continue
-        if choice in ("13","14","15"):
+        if choice.lower() in ("lock","l"):
+            agent.vault.lock()
+            print(menus.tr(lang,"Vault locked","Trezor zamčen"))
+            menus.pause(lang)
+            continue
+        if choice in ("13","14","15","16"):
             try:
                 if choice=="13":
-                    hub.servers(lang,theme)
+                    hub.servers(lang,theme,agent.vault)
+                    continue
+                if choice=="16":
+                    vault.menu(agent.vault,lang,theme)
                     continue
                 if choice=="14":
                     hub.history_view(navigation,lang,theme)

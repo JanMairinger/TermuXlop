@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1
+
+- Secure Vault with verified enrollment, remembered idle timeout, and an isolated SSH agent.
+- Direct connection for enrolled servers in Server Hub, key state indicators and L to lock.
+
 ## 0.9.0
 
 - Server Hub with favorites, groups, tags and filtered SSH selection.

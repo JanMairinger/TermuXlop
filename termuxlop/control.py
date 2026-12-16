@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Unified navigation and in-memory server snapshots."""
 import time
-from . import bios, menus, tools, monitor, __version__, data_ui, dashboard_extra, dashboard_live
+from . import key_agent, bios, menus, tools, monitor, __version__, data_ui, dashboard_extra, dashboard_live
 from .docker_ui import fit, panel, clear
 
 def tabs(lang):
     tr=menus.tr
     return [
         (tr(lang,"Dashboard","Přehled"), []),
-        (tr(lang,"Servers","Servery"), [("13","Server Hub"),("14",tr(lang,"24h history","Historie 24 h")),("15",tr(lang,"Notifications","Notifikace")),("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů")),("11",tr(lang,"SSH key manager","Správce SSH klíčů"))]),
+        (tr(lang,"Servers","Servery"), [("13","Server Hub"),("16",tr(lang,"Secure Vault","Trezor SSH")),("14",tr(lang,"24h history","Historie 24 h")),("15",tr(lang,"Notifications","Notifikace")),("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů")),("11",tr(lang,"SSH key manager","Správce SSH klíčů"))]),
         ("Docker", [("09",tr(lang,"Docker manager","Správce Dockeru"))]),
         ("AI", [("12",tr(lang,"AI model manager","Správce AI modelů"))]),
         (tr(lang,"Tools","Nástroje"), [("01",tr(lang,"Local system","Místní systém")),("03",tr(lang,"Network tools","Síťové nástroje")),("04",tr(lang,"Applications","Moje aplikace"))]),
@@ -172,6 +172,9 @@ def screen(win,lang,theme,username,profiles,cache,state):
         key=win.getch()
         if key==-1:
             continue
+        if key in (ord("l"),ord("L")):
+            return ("action","lock")
+        key_agent.vault_activity()
         if key == ord("/"):
             return ("action","/")
         if key in (27,ord("q"),ord("0")):

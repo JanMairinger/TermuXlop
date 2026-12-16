@@ -15,3 +15,14 @@ TermuXlop is a development preview, not a certified or independently audited sec
 - Report suspected vulnerabilities privately to the maintainer using GitHub private vulnerability reporting if available; do not include live credentials. If unavailable, request a private contact channel without disclosing details publicly.
 
 The automated repository check is a heuristic for tracked files. It does not scan all history, prevent a push, or prove that no secret exists. Enable repository secret scanning/push protection and required checks separately where available.
+
+
+## Secure Vault
+
+The master passphrase is the passphrase of one encrypted OpenSSH key under
+~/.ssh/termuxlop. OpenSSH handles the prompt. Only the idle setting is saved
+in vault.json. Profiles reference the key path. A separate local agent signs
+for enrolled profiles and closes on manual lock, inactivity or normal exit.
+An abrupt process kill may leave the agent alive until the key expires
+(maximum 24 hours). Processes running as the same OS user can potentially
+use an unlocked agent. Do not share the key across unrelated trust domains.

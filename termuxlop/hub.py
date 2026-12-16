@@ -37,7 +37,7 @@ def filtered(entries, query):
                   key=lambda i: not entries[i].get("favorite",False))
 
 
-def servers(lang,theme):
+def servers(lang,theme,vault=None):
     query = ""
     while True:
         entries = tools.read_profiles("servers")
@@ -48,7 +48,10 @@ def servers(lang,theme):
         rows = []
         for i in visible:
             p = entries[i]
-            rows.append((i+1,("★ " if p.get("favorite") else "")+p["name"],
+            status = ""
+            if vault and vault.matches(p):
+                status = tr(lang,"READY · ","ODEMČENO · ") if vault.socket() else tr(lang,"LOCKED · ","ZAMČENO · ")
+            rows.append((i+1,status+("★ " if p.get("favorite") else "")+p["name"],
                          f'{p["user"]}@{p["host"]}:{p["port"]}',p.get("group","—"),
                          ", ".join(p.get("tags",[]))))
         print(data_ui.render("SERVER HUB",("#",tr(lang,"Name","Název"),"SSH",
@@ -57,12 +60,21 @@ def servers(lang,theme):
             print(tr(lang,"No matches","Žádné výsledky"))
         print(tr(lang,"/text filter · /* favorites · / all · 0 back",
                  "/text filtr · /* oblíbené · / vše · 0 zpět"))
+        if vault:
+            print(tr(lang,"Vault: number connects · eN edits · L locks",
+                     "Trezor: číslo připojí · eN upraví · L zamkne"))
         value = input(tr(lang,"Number: ","Číslo: ")).strip()
+        if vault and value.lower()=="l":
+            vault.lock()
+            continue
         if value in ("","0"):
             return
         if value.startswith("/"):
             query = value[1:]
             continue
+        edit = vault and value.lower().startswith("e")
+        if edit:
+            value = value[1:]
         if not value.isascii() or not value.isdigit() or len(value)>9:
             continue
         i = int(value)-1
@@ -70,11 +82,17 @@ def servers(lang,theme):
             continue
         p = entries[i]
         print(p["name"], f'{p["user"]}@{p["host"]}:{p["port"]}')
+        if vault and vault.matches(p) and not edit:
+            vault.unlock()
+            tools.run(tools.ssh_args(p))
+            return
         original = list(entries)
         p = entries[i] = dict(p)
         action = input(tr(lang,"1 Connect · 2 Toggle ★ · 3 Group / tags · Enter back: ",
                          "1 Připojit · 2 Přepnout ★ · 3 Skupina / štítky · Enter zpět: ")).strip()
         if action=="1":
+            if vault and vault.matches(p):
+                vault.unlock()
             tools.run(tools.ssh_args(p))
             return
         if action=="2":

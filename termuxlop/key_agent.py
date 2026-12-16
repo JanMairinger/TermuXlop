@@ -72,6 +72,20 @@ def fingerprint(path):
 _ACTIVE = None
 
 
+def vault_activity():
+    if _ACTIVE and _ACTIVE.vault:
+        _ACTIVE.vault.touch()
+
+
+def identity_file(path, agent=None):
+    """For vault connections only the private agent may sign."""
+    current = agent if agent is not None else _ACTIVE
+    if isinstance(current, Agent) and current.vault and path == current.vault.path:
+        from .secure_access import public_path
+        return public_path(path)
+    return path
+
+
 def ssh_options(path, agent=None):
     """Select the private socket for this SSH command, not the process environment."""
     from .secure_access import is_managed
@@ -80,6 +94,12 @@ def ssh_options(path, agent=None):
     agent = agent if agent is not None else _ACTIVE
     if not managed and (agent is None or path not in agent.private_paths):
         return []
+    vault = agent.vault if isinstance(agent,Agent) else None
+    if vault and path == vault.path:
+        socket = vault.socket()
+        return ["-F","/dev/null","-o","IdentitiesOnly=yes","-o","AddKeysToAgent=no",
+                "-o","IdentityAgent="+(socket or "none"),"-o","PasswordAuthentication=no",
+                "-o","KbdInteractiveAuthentication=no","-o","NumberOfPasswordPrompts=0"]
     socket = agent.active_socket() if agent is not None else None
     options = ["-o", "IdentitiesOnly=yes", "-o", "AddKeysToAgent=no",
                "-o", "IdentityAgent=" + (socket or "none")]
@@ -88,6 +108,7 @@ def ssh_options(path, agent=None):
 
 class Agent:
     def __init__(self):
+        self.vault = None
         self.minutes = 15
         self.process = None
         self.directory = None
@@ -130,8 +151,10 @@ class Agent:
     def __exit__(self, *exc):
         global _ACTIVE
         try:
-            self.close()
+            if self.vault:
+                self.vault.lock()
         finally:
+            self.close()
             _ACTIVE = None
 
     def start(self):
@@ -194,7 +217,9 @@ class Agent:
             path = key_path(profile)
             available, loaded = local if path and (is_managed(path) or path in self.private_paths) else external
             fp = fingerprint(path) if available and path else None
-            if not path:
+            if self.vault and path == self.vault.path:
+                state = "UNLOCKED" if self.vault.socket() else "LOCKED"
+            elif not path:
                 state = "NO KEY"
             elif not available:
                 state = "NO AGENT"
@@ -205,7 +230,7 @@ class Agent:
             else:
                 state = "LOCKED"
             rows.append((i, profile["name"], state))
-        return local[0] or external[0], rows
+        return bool(local[0] or external[0] or (self.vault and self.vault.socket())), rows
 
     def unlock(self, profiles):
         from .secure_access import is_managed, keypair
@@ -218,6 +243,9 @@ class Agent:
         _, external = self.identities()
         ok = True
         for path in paths:
+            if self.vault and path == self.vault.path:
+                self.vault.unlock()
+                continue
             fp = fingerprint(path)
             if not is_managed(path) and path not in self.private_paths and fp and fp in external:
                 continue
@@ -234,6 +262,10 @@ class Agent:
         return ok
 
     def lock(self, profile=None):
+        if self.vault and (profile is None or self.vault.matches(profile)):
+            self.vault.lock()
+            if profile is not None or not self.owned:
+                return True
         if not self.owned:
             raise ValueError("External agent is read-only in TermuXlop")
         env = self.env()

@@ -8,6 +8,28 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 
 **Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
 
+## 0.9.1 · Secure Vault
+
+Open Servers → Secure Vault (16) → 1. Select an SSH profile. OpenSSH creates
+one encrypted Ed25519 key named `termuxlop-vault` on first use. Choose a
+strong passphrase and unlock the key. Verify the destination and host
+fingerprint before confirming installation. The server may ask for its
+password once. Choose verify-only for a key already installed. Repeat for
+each trusted server. The profile is saved only after key-only login succeeds.
+
+In Server Hub (13), enter a vault profile number to unlock and connect.
+Use e followed by the number for editing, or L to lock. You can also unlock
+from action 16 before starting monitoring. Option 4 remembers 5, 15 (default),
+30 or 60 idle minutes, or 0 for the session (24-hour maximum). Main navigation
+and vault interactions renew idle time. Background monitoring and typing
+inside an SSH session do not. Existing connections survive locking.
+After restarting, profiles and the timeout persist but the vault is locked.
+
+All enrolled accounts trust one key. Use separate keys via action 11 for
+unrelated trust domains. Servers requiring additional factors may not support
+key-only login. A failed verification can leave an installed public key.
+Remove it on each server to revoke access. Keep a separate recovery login.
+
 ## 0.9.0
 
 Press / in the control center or plain main menu, search for a main action and enter its number.

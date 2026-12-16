@@ -67,10 +67,10 @@ def ssh_args(data, *, agent=None):
             "-o", "PermitLocalCommand=no", "-o", "ControlMaster=no",
             "-o", "ControlPath=none", "-p", str(data["port"]), "-l", data["user"]]
     if data["key"]:
-        from .key_agent import key_path, ssh_options
+        from .key_agent import key_path, ssh_options, identity_file
 
         path = key_path(data)
-        args += ssh_options(path, agent=agent) + ["-i", str(path)]
+        args += ssh_options(path, agent=agent) + ["-i", str(identity_file(path,agent))]
     return args + ["--", data["host"]]
 
 # Best-effort guard; never report matched values.

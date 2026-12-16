@@ -106,6 +106,9 @@ def managed_action(agent, profiles, choice, lang):
     answer = input(tr(lang, "Type YES to continue: ", "Pro pokračování napiš ANO: ")).strip()
     if answer != tr(lang, "YES", "ANO"):
         return None
+    from .key_agent import Agent
+    if isinstance(agent,Agent) and agent.vault and agent.vault.path == secure_access.key_path(name):
+        agent = agent.vault.agent
     updated = secure_access.provision(agent, profile, name, deploy=choice == "8")
     if tools.read_profiles("servers") != profiles:
         raise ValueError(tr(lang, "Profiles changed; retry assignment.", "Profily se změnily; zkus přiřazení znovu."))
