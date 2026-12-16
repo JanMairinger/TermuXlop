@@ -8,6 +8,12 @@ An independent open-source terminal toolkit for Android / Termux by [XLOP.cz](ht
 
 **Project introduction (in Czech):** [TermuXlop on Xlop.cz](https://xlop.cz/termuxlop-terminalove-centrum-spravy-serveru/).
 
+## Language / Jazyk
+
+English and Czech are available at first launch. To switch later, open Setup → Profile (05), choose 1 for English and press Enter to keep your name. The choice persists after restart.
+
+Při prvním spuštění vyber 2 pro češtinu. Jazyk změníš i později v Nastavení → Profil (05). V anglickém rozhraní vyber Setup → Profile. Stisknutím Enter ponecháš své jméno. Volba zůstane uložená i po restartu. Některé technické stavy, diagnostika a výstupy externích nástrojů mohou zůstat anglicky.
+
 ## 0.10.0 · Docker catalog
 
 Choose Docker manager (09), select the SSH server, then choose 14. Unlock any

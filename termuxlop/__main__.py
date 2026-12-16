@@ -67,7 +67,7 @@ def choose_theme(data):
         mark = "◆" if name == data["theme"] else " "
 
         print(f"{mark} {i}  {color(labels[name], THEMES[name][0])}  {color('━━', THEMES[name][1])}")
-    choice = input("Theme / Motiv [Enter = back]: ").strip()
+    choice = input(menus.tr(data["language"],"Theme (Enter to go back): ","Motiv (Enter pro návrat): ")).strip()
     if choice in {str(i) for i in range(1, len(names)+1)}:
         result = dict(data, theme=names[int(choice)-1])
         save(result)
@@ -211,9 +211,9 @@ def interactive(data, agent):
         elif choice in ("7", "07"):
             menus.updates(lang,theme)
         elif choice in ("8", "08"):
-            print(data_ui.pairs("TERMUXLOP", [("Version",__version__),("License","GPL-3.0-only"),
-                ("GitHub","https://github.com/JanMairinger/TermuXlop"),("Config",config_path()),
-                ("Roadmap",words["future"])],theme,lang))
+            print(data_ui.pairs("TERMUXLOP", [(menus.tr(lang,"Version","Verze"),__version__),(menus.tr(lang,"License","Licence"),"GPL-3.0-only"),
+                ("GitHub","https://github.com/JanMairinger/TermuXlop"),(menus.tr(lang,"Config","Nastavení"),config_path()),
+                (menus.tr(lang,"Roadmap","Plány"),words["future"])],theme,lang))
         elif choice in ("9", "09"):
             docker.menu(lang, theme)
             continue

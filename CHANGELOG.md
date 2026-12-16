@@ -2,6 +2,8 @@
 
 ## 0.10.0
 
+- Improved Czech navigation, AI, Docker and SSH vault prompts in plain and curses modes.
+
 - Docker manager action 14 adds five Docker Hub templates, loopback publishing,
   a command preview, explicit deployment confirmation and a running-state check.
 

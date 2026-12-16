@@ -111,15 +111,15 @@ def detail(profile, row, lang, theme, sudo, session):
     )
     while True:
         docker_ui.clear()
-        print(docker_ui.panel([" CONTAINER / DETAIL", " "+row["name"],
-                               " "+row["status"], " Image: "+row["image"]],theme))
+        print(docker_ui.panel([tr(lang," CONTAINER / DETAIL"," DETAIL KONTEJNERU"), " "+row["name"],
+                               " "+row["status"], tr(lang," Image: "," Obraz: ")+row["image"]],theme))
         print(data_ui.pairs("DETAIL", [(key, row.get(key) or "-")
               for key in ("id","created","ports","networks","mounts")], theme, lang))
         options=[(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))]
         used,choice=bios.choose(tr(lang,"CONTAINER ACTIONS","AKCE KONTEJNERU"),options,theme,
-                                "\n".join((row["name"],"Status: "+row["status"],"Image: "+row["image"],
-                                           "Ports: "+(row.get("ports") or "-"),
-                                           "Networks: "+(row.get("networks") or "-"))))
+                                "\n".join((row["name"],tr(lang,"Status: ","Stav: ")+row["status"],tr(lang,"Image: ","Obraz: ")+row["image"],
+                                           tr(lang,"Ports: ","Porty: ")+(row.get("ports") or "-"),
+                                           tr(lang,"Networks: ","Sítě: ")+(row.get("networks") or "-"))),lang=lang)
         if not used:
             for n,title in options:
                 menus.option(n,title,theme)
@@ -140,7 +140,7 @@ def detail(profile, row, lang, theme, sudo, session):
             print(tr(lang,"Error: ","Chyba: ")+str(exc))
             menus.pause(lang)
             continue
-        print(f"Exit code: {code}")
+        print(tr(lang,"Exit code: ","Návratový kód: ")+f"{code}")
         menus.pause(lang)
         # Re-fetch the container list after a state change, even on failure.
         if action in MUTATIONS:
@@ -172,11 +172,11 @@ def menu(lang, theme):
                 session = None
         while True:
             docker_ui.clear()
-            print(docker_ui.panel([" TERMUXLOP / DOCKER MANAGER",
+            print(docker_ui.panel([tr(lang," TERMUXLOP / DOCKER MANAGER"," TERMUXLOP / SPRÁVCE DOCKERU"),
                   " Server: " + profile["name"],
                   f" {profile['user']}@{profile['host']}:{profile['port']}",
-                  " Mode: " + ("sudo docker" if sudo else "docker") +
-                  (" | SSH reuse ON" if session is not None else " | SSH reuse OFF")], theme))
+                  tr(lang," Mode: "," Režim: ") + ("sudo docker" if sudo else "docker") +
+                  (tr(lang," | SSH reuse ON"," | Sdílení SSH zapnuto") if session is not None else tr(lang," | SSH reuse OFF"," | Sdílení SSH vypnuto"))], theme))
             menus.heading(tr(lang, "OPERATIONS", "OPERACE"), theme)
             actions = (
                 ("1", "ps", "All containers (numbered)", "Všechny kontejnery (číslované)"),
@@ -198,7 +198,7 @@ def menu(lang, theme):
                 menus.option(number, tr(lang, en, cs), theme)
             menus.option("0", tr(lang, "Back", "Zpět"), theme)
             menus.finish(theme)
-            used, choice = bios.choose("DOCKER MANAGER", [(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))], theme, profile["name"]+" | "+("sudo docker" if sudo else "docker"))
+            used, choice = bios.choose(tr(lang,"DOCKER MANAGER","SPRÁVCE DOCKERU"), [(n,tr(lang,en,cs)) for n,_,en,cs in actions]+[("0",tr(lang,"Back","Zpět"))], theme, profile["name"]+" | "+("sudo docker" if sudo else "docker"),lang=lang)
             if not used:
                 choice = input("> ").strip()
             if choice.isascii() and choice.isdigit() and len(choice) <= 3:
@@ -239,7 +239,7 @@ def menu(lang, theme):
                 if action == "logs":
                     print(tr(lang, "Logs may contain secrets. Do not share them.", "Logy mohou obsahovat tajné údaje. Nesdílej je."))
                 result = show_result(profile, action, lang, theme, target, sudo=sudo, confirmed=approved, session=session)
-                print(f"Exit code: {result}")
+                print(tr(lang,"Exit code: ","Návratový kód: ")+f"{result}")
                 if result:
                     print(tr(lang, "Check the SSH/Docker error above.", "Zkontroluj chybu SSH/Dockeru výše."))
             except (ValueError, OSError) as exc:

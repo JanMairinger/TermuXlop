@@ -46,7 +46,7 @@ def menu(profile,lang,theme,sudo,session):
     keys = list(IMAGES)
     options = [(str(i),item.title) for i,item in enumerate(IMAGES.values(),1)]
     options.append(("0",tr(lang,"Back","Zpět")))
-    used,choice = bios.choose(title,options,theme,profile["name"]+" · Docker Hub")
+    used,choice = bios.choose(title,options,theme,profile["name"]+" · Docker Hub",lang=lang)
     if not used:
         menus.heading(title,theme)
         for n,label in options:

@@ -140,7 +140,7 @@ def screen(win,lang,theme,username,profiles,cache,state):
                 state["dashboard_selected"] = selected
             visible = neon.draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, c)
         else:
-            bios.bar(win,0," TERMUXLOP CONTROL CENTER | v"+__version__,p,c)
+            bios.bar(win,0,menus.tr(lang," TERMUXLOP CONTROL CENTER | v"," TERMUXLOP PŘEHLED | v")+__version__,p,c)
             title=groups[tab][0]
             nav=" ".join(("["+n+"]") if i==tab else n for i,(n,_) in enumerate(groups))
             bios.put(win,1,1,nav if len(nav)<=width else f"< {title} ({tab+1}/{len(groups)}) >",p.get("main",0)|c.A_BOLD)
@@ -162,8 +162,8 @@ def screen(win,lang,theme,username,profiles,cache,state):
                     if first+y-4==selected:
                         attr|=c.A_REVERSE|c.A_BOLD
                     bios.put(win,y,1,fit(f" {number}  {label}",width),attr)
-                bios.bar(win,h-2," Enter Open | 0 Exit",p,c)
-            bios.bar(win,h-1," / Find | ← → Tabs | ↑ ↓ Select | Esc Exit",p,c)
+                bios.bar(win,h-2,menus.tr(lang," Enter Open | 0 Exit"," Enter Otevřít | 0 Konec"),p,c)
+            bios.bar(win,h-1,menus.tr(lang," / Find | ← → Tabs | ↑ ↓ Select | Esc Exit"," / Hledat | ← → Karty | ↑ ↓ Výběr | Esc Konec"),p,c)
         win.refresh()
         auto=tab==0 and bool(profiles) and bool(state.get("auto",0))
         if auto and dashboard_live.due(state,time.monotonic()):
@@ -286,7 +286,7 @@ def plain_monitor(data,cache,state=None):
             d=cache.get(monitor.identity(p),{})
             rows.append((i,p["name"],d.get("state","NOT CHECKED"),monitor.pct(d.get("cpu_pct")),
                          monitor.pct(d.get("memory_pct")),monitor.pct(d.get("disk_pct"))))
-        print(data_ui.render("SERVER MONITOR",("#","Server","Stav" if lang=="cs" else "State","CPU","RAM","Disk"),rows,theme))
+        print(data_ui.render(menus.tr(lang,"SERVER MONITOR","MONITORING SERVERŮ"),("#","Server","Stav" if lang=="cs" else "State","CPU","RAM","Disk"),rows,theme))
         value=input(menus.tr(lang,"R Refresh all | Number Detail | 0 Back: ","R Obnovit | Číslo Detail | 0 Zpět: ")).strip().lower()
         if value in ("0",""):
             return

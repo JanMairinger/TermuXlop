@@ -71,9 +71,9 @@ def menu(lang,theme,cache,state,quick=False):
                      ("5",tr(lang,"Runtime status","Stav AI enginu")),
                      ("6",tr(lang,"Quick start preferred model / chat","Rychlý start preferovaného modelu / chat")),
                      ("0",tr(lang,"Back (stops local model)","Zpět (zastaví model)"))]
-            used,choice=bios.choose("LOCAL AI RUNTIME",choices,theme,status+" | "+model)
+            used,choice=bios.choose(tr(lang,"LOCAL AI RUNTIME","MÍSTNÍ AI"),choices,theme,status+" | "+model,lang=lang)
             if not used:
-                menus.heading("LOCAL AI RUNTIME | "+status,theme)
+                menus.heading(tr(lang,"LOCAL AI RUNTIME | ","MÍSTNÍ AI | ")+status,theme)
                 for number,label in choices:
                     menus.option(number,label,theme)
                 menus.finish(theme)

@@ -147,7 +147,7 @@ def wizard(vault, lang, theme):
 
 def menu(vault,lang,theme):
     while True:
-        menus.heading("Secure Vault",theme)
+        menus.heading(tr(lang,"Secure Vault","Trezor SSH"),theme)
         status = tr(lang,"Unlocked","Odemčeno") if vault.socket() else tr(lang,"Locked","Zamčeno")
         print(status, "·", f"{vault.minutes} min" if vault.minutes else tr(lang,"Session","Relace"))
         for number,en,cs in (("1","Add server to vault","Přidat server do trezoru"),

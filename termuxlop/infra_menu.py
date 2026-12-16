@@ -9,7 +9,7 @@ def overview(lang,theme):
     observed=mem.read("observed")
     documented=mem.read("documented")
     tr=menus.tr
-    print(data_ui.pairs("INFRASTRUCTURE MEMORY",[
+    print(data_ui.pairs(tr(lang,"INFRASTRUCTURE MEMORY","PAMĚŤ INFRASTRUKTURY"),[
         ("SSH snapshot",observed["checked"] if observed else "N/A"),
         ("Source",documented["source"] if documented else "N/A"),
         ("Repository",documented["repo"] if documented else "N/A"),
@@ -49,8 +49,8 @@ def refresh(lang,theme):
 def sync(lang,theme):
     old=mem.read("documented")
     previous=old["repo"] if old and old["source"]=="GitHub documentation" else ""
-    repo=input("GitHub owner/repo"+(" ["+previous+"]" if previous else "")+": ").strip() or previous
-    ref=input("Branch or commit [main]: ").strip() or "main"
+    repo=input(menus.tr(lang,"GitHub owner/repo","GitHub vlastník/repozitář")+(" ["+previous+"]" if previous else "")+": ").strip() or previous
+    ref=input(menus.tr(lang,"Branch or commit [main]: ","Větev nebo commit [main]: ")).strip() or "main"
     repo,ref=mem.repo_ref(repo,ref)
     print(data_ui.pairs("GITHUB READ ONLY",[("Repo",repo),("Ref",ref),("File",mem.MANIFEST)],theme,lang))
     if yes(lang,menus.tr(lang,"Import documentation via existing gh login?","Načíst dokumentaci přes existující gh přihlášení?")):
@@ -70,11 +70,11 @@ def sync_gitea(lang,theme):
         return
     p=profiles[index]
     previous=old.get("repo","")
-    repo=input("Gitea owner/repo"+(" ["+previous+"]" if previous else "")+": ").strip() or previous
+    repo=input(menus.tr(lang,"Gitea owner/repo","Gitea vlastník/repozitář")+(" ["+previous+"]" if previous else "")+": ").strip() or previous
     ref_default=old.get("ref","main")
-    ref=input("Branch ["+ref_default+"]: ").strip() or ref_default
+    ref=input(menus.tr(lang,"Branch [","Větev [")+ref_default+"]: ").strip() or ref_default
     default=old.get("gitea_container","gitea")
-    container=input("Gitea Docker container ["+default+"]: ").strip() or default
+    container=input(menus.tr(lang,"Gitea Docker container [","Kontejner Gitea [")+default+"]: ").strip() or default
     mem.gitea_args(p,repo,ref,container)
     print(data_ui.pairs("GITEA / SSH READ ONLY",[
         ("SSH server",p["name"]),("Repository",repo),("Branch",ref),
@@ -130,9 +130,9 @@ def menu(lang,theme):
         ("8",tr(lang,"Search imported documentation","Hledat v importované dokumentaci")),
         ("0",tr(lang,"Back","Zpět"))]
     while True:
-        used,choice=bios.choose("INFRASTRUCTURE MEMORY",choices,theme,"LOCAL / GIT READ ONLY")
+        used,choice=bios.choose(tr(lang,"INFRASTRUCTURE MEMORY","PAMĚŤ INFRASTRUKTURY"),choices,theme,tr(lang,"LOCAL / GIT READ ONLY","MÍSTNÍ / GIT JEN PRO ČTENÍ"),lang=lang)
         if not used:
-            menus.heading("INFRASTRUCTURE MEMORY",theme)
+            menus.heading(tr(lang,"INFRASTRUCTURE MEMORY","PAMĚŤ INFRASTRUKTURY"),theme)
             for number,label in choices:
                 menus.option(number,label,theme)
             menus.finish(theme)
@@ -140,7 +140,7 @@ def menu(lang,theme):
         if choice in ("","0","00"):
             return
         action={"1":overview,"2":refresh,"3":inventory,"4":sync,"5":differences,"6":export,
-                "7":sync_gitea,"8":lambda l,t:find_documented(input("Search: ").strip(),l,t)}.get(choice)
+                "7":sync_gitea,"8":lambda l,t:find_documented(input(menus.tr(lang,"Search: ","Hledat: ")).strip(),l,t)}.get(choice)
         if action:
             try:
                 action(lang,theme)

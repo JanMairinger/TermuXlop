@@ -120,7 +120,7 @@ def profiles(kind, lang, theme):
                     print(tr(lang, "Connecting: ", "Připojuji: ") + entry["name"])
                 if kind == "applications" and input(tr(lang, "Run this command? [y/N]: ", "Spustit příkaz? [a/N]: ")).lower() not in (("a", "ano") if lang == "cs" else ("y", "yes")):
                     continue
-                print(f"Exit code: {tools.run(args)}")
+                print(tr(lang,"Exit code: ","Návratový kód: ")+f"{tools.run(args)}")
                 pause(lang)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             print(tr(lang, "Error: ", "Chyba: ") + str(exc))

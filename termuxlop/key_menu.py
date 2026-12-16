@@ -10,7 +10,7 @@ def menu(agent,lang,theme):
             profiles=tools.read_profiles("servers")
             available,rows=agent.status(profiles)
             data_ui.clear()
-            print(data_ui.pairs("SSH KEY MANAGER",[
+            print(data_ui.pairs(tr(lang,"SSH KEY MANAGER","SPRÁVCE SSH KLÍČŮ"),[
                 ("SSH agent", ("PRIVATE" if agent.owned else "EXTERNAL") if available else "UNAVAILABLE"),
                 (tr(lang,"New key lifetime","Doba odemknutí nových klíčů"),f"{agent.minutes} min")
             ],theme,lang))

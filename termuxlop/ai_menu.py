@@ -4,7 +4,7 @@ from pathlib import Path
 from . import ai_models as models, bios, data_ui, menus, tools, ai_local_menu, infra_menu
 
 def kind_choice(lang):
-    value=input("1 Ollama | 2 llama.cpp / OpenAI-compatible | 0 Back: ").strip()
+    value=input(menus.tr(lang,"1 Ollama | 2 llama.cpp / OpenAI-compatible | 0 Back: ","1 Ollama | 2 llama.cpp / kompatibilní s OpenAI | 0 Zpět: ")).strip()
     return {"1":"ollama","2":"openai"}.get(value)
 
 def show_models(title,status,rows,theme,lang):
@@ -22,10 +22,10 @@ def show_models(title,status,rows,theme,lang):
 
 def local_files(lang,theme):
     tr=menus.tr
-    print(data_ui.render("LOCAL ENGINES",("Engine",tr(lang,"Path","Cesta")),models.local_engines(),theme))
+    print(data_ui.render(menus.tr(lang,"LOCAL ENGINES","MÍSTNÍ ENGINY"),("Engine",tr(lang,"Path","Cesta")),models.local_engines(),theme))
     root=input(tr(lang,"Model directory [home]: ","Složka modelů [domovská]: ")).strip()
     rows,partial=models.scan_gguf(Path(root).expanduser() if root else Path.home())
-    data_ui.browse("LOCAL GGUF",("Model",tr(lang,"Size","Velikost"),"Header",tr(lang,"Path","Cesta")),
+    data_ui.browse(menus.tr(lang,"LOCAL GGUF","MÍSTNÍ GGUF"),("Model",tr(lang,"Size","Velikost"),menus.tr(lang,"Header","Hlavička"),tr(lang,"Path","Cesta")),
                    [(name,models.size_label(size),status,path) for name,path,size,status in rows],theme,lang)
     print(tr(lang,"Files found: ","Nalezené soubory: ")+str(len(rows)))
     if partial:
@@ -37,9 +37,9 @@ def local_api(lang,theme):
     if not kind:
         return
     default=11434 if kind=="ollama" else 8080
-    port=tools.port(input(f"Local port [{default}]: ").strip() or default)
+    port=tools.port(input(menus.tr(lang,"Local port","Místní port")+f" [{default}]: ").strip() or default)
     p=dict(name="Local",kind=kind,url=f"http://127.0.0.1:{port}")
-    show_models("LOCAL API",*models.direct_models(p),theme,lang)
+    show_models(menus.tr(lang,"LOCAL API","MÍSTNÍ API"),*models.direct_models(p),theme,lang)
 
 def ssh_api(lang,theme):
     profiles=tools.read_profiles("servers")
@@ -53,7 +53,7 @@ def ssh_api(lang,theme):
     if not kind:
         return
     default=11434 if kind=="ollama" else 8080
-    port=tools.port(input(f"Remote localhost port [{default}]: ").strip() or default)
+    port=tools.port(input(menus.tr(lang,"Remote localhost port","Port na vzdáleném localhostu")+f" [{default}]: ").strip() or default)
     p=profiles[i]
     show_models(p["name"]+" / SSH / "+str(port),*models.remote_models(p,kind,port),theme,lang)
 
@@ -100,11 +100,11 @@ def menu(lang,theme,cache=None,state=None):
              ("7",tr(lang,"Infrastructure memory / Git","Paměť infrastruktury / Git")),
              ("0",tr(lang,"Back","Zpět"))]
     while True:
-        used,choice=bios.choose("AI MODEL MANAGER",choices,theme,
+        used,choice=bios.choose(menus.tr(lang,"AI MODEL MANAGER","SPRÁVCE AI MODELŮ"),choices,theme,
             tr(lang,"Local inference | Read-only tools | No cloud fallback",
-                    "Lokální inference | Nástroje pouze pro čtení | Bez cloudu"))
+                    "Lokální inference | Nástroje pouze pro čtení | Bez cloudu"),lang=lang)
         if not used:
-            menus.heading("AI MODEL MANAGER",theme)
+            menus.heading(menus.tr(lang,"AI MODEL MANAGER","SPRÁVCE AI MODELŮ"),theme)
             for number,label in choices:
                 menus.option(number,label,theme)
             menus.finish(theme)

@@ -102,7 +102,7 @@ def draw_logo(win, start, rows, p, c):
             x += len(text)
 
 
-def choice_screen(win,title,options,theme,subtitle):
+def choice_screen(win,title,options,theme,subtitle,lang="en"):
     c,p=init(win,theme)
     selected=0
     while True:
@@ -133,7 +133,7 @@ def choice_screen(win,title,options,theme,subtitle):
             elif i==selected:
                 attr|=c.A_REVERSE|c.A_BOLD
             put(win,y,1,fit(f" {number:>2}  {label}",max(1,w-3)),attr)
-        bar(win,h-1," ↑↓ Enter | 0 / Esc Back",p,c)
+        bar(win,h-1," ↑↓ Enter | 0 / Esc Zpět" if lang=="cs" else " ↑↓ Enter | 0 / Esc Back",p,c)
         win.refresh()
         key=win.getch()
         if key in (27,ord("q"),ord("0")):
@@ -149,8 +149,8 @@ def choice_screen(win,title,options,theme,subtitle):
         else:
             selected=move(selected,key,len(options),visible,c)
 
-def choose(title,options,theme,subtitle=""):
-    return run(choice_screen,title,options,theme,subtitle)
+def choose(title,options,theme,subtitle="",lang="en"):
+    return run(choice_screen,title,options,theme,subtitle,lang)
 
 def row_line(row,index,width):
     tag,_=status(row)
