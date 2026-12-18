@@ -6,6 +6,7 @@ import sys
 import unicodedata
 from .banner import color
 from .config import THEMES
+from .i18n import t
 
 WHITE = "235;235;235"
 GREEN = "55;220;115"
@@ -13,8 +14,7 @@ GRAY = "150;150;150"
 RED = "255;75;75"
 AMBER = "255;185;50"
 
-def tr(lang, en, cs):
-    return cs if lang == "cs" else en
+
 
 def cells(text):
     # Avoid wide, combining, or control characters breaking column alignment.
@@ -79,11 +79,11 @@ def table(rows, lang, theme="ice-blue", page=0, size=10, width=65):
     page = max(0, min(page, pages-1))
     first = page*size
     summary = counts(rows)
-    out = [panel([" DOCKER / " + tr(lang, "CONTAINERS", "KONTEJNERY"),
+    out = [panel([" DOCKER / " + t(lang, 'docker.containers'),
                   f" ALL {summary['total']} | RUN {summary['running']} | EXIT {summary['exited']}",
                   f" HEALTHY {summary['healthy']} | UNHEALTHY {summary['unhealthy']}"], theme, width)]
     if not rows:
-        out.append(tr(lang, "No containers", "Žádné kontejnery"))
+        out.append(t(lang, 'docker.no_containers'))
         return "\n".join(out)
     # Reserve one terminal column to avoid triggering automatic wrapping.
     number = max(2, len(str(len(rows))))
@@ -103,7 +103,7 @@ def table(rows, lang, theme="ice-blue", page=0, size=10, width=65):
             return color("│", primary) + color("│", primary).join(
                 color(fit(v, w), rgb) for v, w, rgb in zip(values, widths, colors)) + color("│", primary)
         out.append(rule("┌", "┬", "┐", "─"))
-        headers = ["#", "STATE", tr(lang, "CONTAINER", "KONTEJNER")] + (["STATUS"] if detail else [])
+        headers = ["#", "STATE", t(lang, 'docker.container')] + (["STATUS"] if detail else [])
         out.append(row(headers, [accent]*len(widths)))
         out.append(rule("├", "┼", "┤", "─"))
         for i, r in enumerate(rows[first:first+size], first+1):
@@ -111,7 +111,7 @@ def table(rows, lang, theme="ice-blue", page=0, size=10, width=65):
             out.append(row([f"{i:0{number}d}", tag, r["name"]] + ([r["status"]] if detail else []),
                            [accent, rgb, WHITE] + ([GRAY] if detail else [])))
         out.append(rule("└", "┴", "┘", "─"))
-    out.append(color(fit(f" {first+1}-{min(first+size,len(rows))}/{len(rows)} | {tr(lang,'Page','Strana')} {page+1}/{pages}", width), accent))
+    out.append(color(fit(f" {first+1}-{min(first+size,len(rows))}/{len(rows)} | {t(lang, 'docker.page')} {page+1}/{pages}", width), accent))
     return "\n".join(out)
 
 def browse(rows, lang, theme, select_action=False):
@@ -125,10 +125,10 @@ def browse(rows, lang, theme, select_action=False):
         clear()
         print(table(rows, lang, theme, page, size, width))
         if not rows:
-            input(tr(lang, "Enter to return: ", "Enter = zpět: "))
+            input(t(lang, 'docker.enter_to_return'))
             return None
-        print(tr(lang, "N Next | P Previous | 0 Back", "N Další | P Předchozí | 0 Zpět"))
-        value = input(tr(lang, "Container number: ", "Číslo kontejneru: ")).strip().lower()
+        print(t(lang, 'table.n_next_p_previous_0_back'))
+        value = input(t(lang, 'docker.container_number')).strip().lower()
         if value in ("", "0", "00", "q"):
             return None
         if value == "n":
@@ -151,4 +151,4 @@ def browse(rows, lang, theme, select_action=False):
         print("Image:  " + selected["image"])
         print("Status: " + selected["status"])
         print("ID:     " + selected["id"])
-        input(tr(lang, "Enter to return: ", "Enter = zpět: "))
+        input(t(lang, 'docker.enter_to_return'))

@@ -7,29 +7,8 @@ import sys
 from . import __version__, onboarding, vault, hub, menus, docker, bios, control, data_ui, key_agent, key_menu, ai_menu
 from .banner import render, color
 from .config import DEFAULT, THEMES, config_path, load, save
+from .i18n import t
 
-TEXT = {
-    "en": {
-        "welcome": "Welcome", "system": "System information",
-        "profile": "Edit profile", "theme": "Change theme",
-        "about": "About", "exit": "Exit", "select": "Select option",
-        "back": "Press Enter to return", "invalid": "Invalid option",
-        "name": "Display name", "saved": "Settings saved",
-        "setup": "Initial setup", "language": "Language",
-        "future": "AI preview available. Native VPN and plugins are planned.",
-        "badname": "Use 1–40 printable characters.",
-    },
-    "cs": {
-        "welcome": "Vítej", "system": "Informace o systému",
-        "profile": "Upravit profil", "theme": "Změnit motiv",
-        "about": "O aplikaci", "exit": "Konec", "select": "Vyber možnost",
-        "back": "Stiskni Enter pro návrat", "invalid": "Neplatná volba",
-        "name": "Zobrazované jméno", "saved": "Nastavení uloženo",
-        "setup": "První nastavení", "language": "Jazyk",
-        "future": "AI je dostupná jako náhled. VPN a pluginy jsou v plánu.",
-        "badname": "Použij 1–40 tisknutelných znaků.",
-    },
-}
 
 def clear():
     if sys.stdout.isatty() and os.environ.get("TERM") != "dumb":
@@ -37,25 +16,24 @@ def clear():
 
 def choose_language(current):
     while True:
-        answer = input(f"Language / Jazyk: 1) English  2) Čeština [{current}]: ").strip()
+        answer = input(t(current, "app.language_picker", current=current)).strip()
         if answer == "":
             return current
         if answer in ("1", "2"):
             return {"1": "en", "2": "cs"}[answer]
-        print("Invalid option / Neplatná volba")
+        print(t(current, "app.language_invalid"))
 
 def profile(data):
     result = dict(data)
     result["language"] = choose_language(result["language"])
-    words = TEXT[result["language"]]
     while True:
-        name = input(f'{words["name"]} [{result["name"]}]: ').strip()
+        name = input(t(result["language"], "app.display_name_prompt", current=result["name"])).strip()
         if not name:
             break
         if len(name) <= 40 and name.isprintable():
             result["name"] = name
             break
-        print(words["badname"])
+        print(t(result["language"], 'app.badname'))
     save(result)
     return result
 
@@ -67,24 +45,23 @@ def choose_theme(data):
         mark = "◆" if name == data["theme"] else " "
 
         print(f"{mark} {i}  {color(labels[name], THEMES[name][0])}  {color('━━', THEMES[name][1])}")
-    choice = input(menus.tr(data["language"],"Theme (Enter to go back): ","Motiv (Enter pro návrat): ")).strip()
+    choice = input(t(data["language"], 'app.theme_enter_to_go_back')).strip()
     if choice in {str(i) for i in range(1, len(names)+1)}:
         result = dict(data, theme=names[int(choice)-1])
         save(result)
         return result
     if choice:
-        print(TEXT[data["language"]]["invalid"])
-        input(TEXT[data["language"]]["back"])
+        print(t(data['language'], 'common.invalid_option'))
+        input(t(data['language'], 'common.press_enter_return'))
     return data
 
 def system_info(lang="en", theme="ice-blue"):
-    tr=menus.tr
     disk=shutil.disk_usage(os.path.expanduser("~"))
     rows=[("OS / kernel",f"{platform.system()} {platform.release()}"),
-          (tr(lang,"Architecture","Architektura"),platform.machine()),
+          (t(lang, 'app.architecture'),platform.machine()),
           ("Python",platform.python_version()),
-          (tr(lang,"CPU threads","CPU vlákna"),os.cpu_count()),
-          (tr(lang,"Storage free","Volné úložiště"),f"{disk.free/2**30:.1f} GiB / {disk.total/2**30:.1f} GiB")]
+          (t(lang, 'app.cpu_threads'),os.cpu_count()),
+          (t(lang, 'app.storage_free'),f"{disk.free/2**30:.1f} GiB / {disk.total/2**30:.1f} GiB")]
     try:
         with open("/proc/meminfo",encoding="utf-8") as handle:
             for line in handle:
@@ -93,7 +70,7 @@ def system_info(lang="en", theme="ice-blue"):
                     rows.append((key,value.strip()))
     except OSError:
         pass
-    print(data_ui.pairs(tr(lang,"LOCAL SYSTEM","MÍSTNÍ SYSTÉM"),rows,theme,lang))
+    print(data_ui.pairs(t(lang, 'app.local_system'),rows,theme,lang))
 
 def main():
     parser = argparse.ArgumentParser(description="TermuXlop terminal toolkit")
@@ -110,7 +87,7 @@ def main():
                 print("Initial setup requires an interactive terminal.", file=sys.stderr)
                 return 2
             print(render(data["theme"]))
-            print("Initial setup / První nastavení")
+            print(t(data["language"], "app.first_run_title"))
             data = profile(data)
             first_run = True
     except (ValueError, OSError) as exc:
@@ -132,39 +109,38 @@ def interactive(data, agent):
     cache = {}
     navigation = {}
     while True:
-        words = TEXT[data["language"]]
         lang, theme = data["language"], data["theme"]
         options = (
-            ("01", words["system"]),
-            ("02", menus.tr(lang, "SSH manager", "Správce SSH")),
-            ("03", menus.tr(lang, "Network tools", "Síťové nástroje")),
-            ("04", menus.tr(lang, "Applications", "Moje aplikace")),
-            ("05", words["profile"]),
-            ("06", words["theme"]),
-            ("07", menus.tr(lang, "Check remote revision", "Kontrola aktualizací")),
-            ("08", words["about"]),
-            ("09", menus.tr(lang, "Docker manager", "Správce Dockeru")),
-            ("10", menus.tr(lang, "Server monitor", "Monitoring serverů")),
-            ("11", menus.tr(lang, "SSH key manager", "Správce SSH klíčů")),
-            ("12", menus.tr(lang, "AI model manager", "Správce AI modelů")),
+            ("01", t(lang, 'app.system')),
+            ("02", t(lang, 'app.ssh_manager')),
+            ("03", t(lang, 'app.network_tools')),
+            ("04", t(lang, 'app.applications')),
+            ("05", t(lang, 'app.profile')),
+            ("06", t(lang, 'app.theme')),
+            ("07", t(lang, 'app.check_remote_revision')),
+            ("08", t(lang, 'app.about')),
+            ("09", t(lang, 'app.docker_manager')),
+            ("10", t(lang, 'app.server_monitor')),
+            ("11", t(lang, 'app.ssh_key_manager')),
+            ("12", t(lang, 'app.ai_model_manager')),
             ("13", "Server Hub"),
-            ("16", menus.tr(lang,"Secure Vault","Trezor SSH")),
-            ("14", menus.tr(lang,"24h history","Historie 24 h")),
-            ("15", menus.tr(lang,"Android notifications","Notifikace Android")),
-            ("17", menus.tr(lang,"Getting started","Průvodce nastavením")),
-            ("00", words["exit"]),
+            ("16", t(lang, 'app.secure_vault')),
+            ("14", t(lang, 'app.history_24h')),
+            ("15", t(lang, 'app.android_notifications')),
+            ("17", t(lang, 'app.getting_started')),
+            ("00", t(lang, 'app.exit')),
         )
         used,choice=control.choose(data,cache,navigation,agent)
         clear()
         if not used:
             print(render(theme))
-            print(f'\n{words["welcome"]}, {data["name"]}')
-            menus.heading(menus.tr(lang, "MAIN MENU", "HLAVNÍ MENU"), theme)
+            print(t(lang, "app.welcome_name", name=data["name"]))
+            menus.heading(t(lang, 'app.main_menu'), theme)
             for number,title in options:
                 menus.option(number,title,theme)
-            menus.option("/",menus.tr(lang,"Search","Hledat"),theme)
+            menus.option("/",t(lang, 'app.search'),theme)
             menus.finish(theme)
-            choice=input(f'\n{words["select"]}: ').strip()
+            choice=input(t(lang, "app.select_prompt")).strip()
             agent.vault.touch()
         if choice == "/":
             choice = hub.palette(options,lang,theme)
@@ -175,7 +151,7 @@ def interactive(data, agent):
             continue
         if choice.lower() in ("lock","l"):
             agent.vault.lock()
-            print(menus.tr(lang,"Vault locked","Trezor zamčen"))
+            print(t(lang, 'app.vault_locked'))
             menus.pause(lang)
             continue
         if choice in ("13","14","15","16"):
@@ -212,16 +188,16 @@ def interactive(data, agent):
             continue
         elif choice in ("5", "05"):
             data = profile(data)
-            print(TEXT[data["language"]]["saved"])
+            print(t(data['language'], 'app.saved'))
         elif choice in ("6", "06"):
             data = choose_theme(data)
             continue
         elif choice in ("7", "07"):
             menus.updates(lang,theme)
         elif choice in ("8", "08"):
-            print(data_ui.pairs("TERMUXLOP", [(menus.tr(lang,"Version","Verze"),__version__),(menus.tr(lang,"License","Licence"),"GPL-3.0-only"),
-                ("GitHub","https://github.com/JanMairinger/TermuXlop"),(menus.tr(lang,"Config","Nastavení"),config_path()),
-                (menus.tr(lang,"Roadmap","Plány"),words["future"])],theme,lang))
+            print(data_ui.pairs("TERMUXLOP", [(t(lang, 'app.version'),__version__),(t(lang, 'app.license'),"GPL-3.0-only"),
+                ("GitHub","https://github.com/JanMairinger/TermuXlop"),(t(lang, 'app.config'),config_path()),
+                (t(lang, 'app.roadmap'),t(lang, 'app.future'))],theme,lang))
         elif choice in ("9", "09"):
             docker.menu(lang, theme)
             continue
@@ -235,8 +211,8 @@ def interactive(data, agent):
             ai_menu.menu(lang,theme,cache,navigation)
             continue
         else:
-            print(words["invalid"])
-        input(TEXT[data["language"]]["back"])
+            print(t(lang, 'common.invalid_option'))
+        input(t(data['language'], 'common.press_enter_return'))
 
 if __name__ == "__main__":
     try:

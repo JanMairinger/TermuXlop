@@ -3,6 +3,7 @@
 import time
 from . import hub, bios, monitor, menus, dashboard_live
 from .docker_ui import fit
+from .i18n import t
 
 METRICS = (("cpu_pct","CPU"),("memory_pct","RAM"),("disk_pct","DSK"))
 
@@ -61,21 +62,20 @@ def draw(win,start,lang,profiles,cache,state,p,c):
     width=w-2
     end=h-2
     y=start
-    tr=menus.tr
     edge=p.get("main",0)
     def line(text,kind="normal"):
         nonlocal y
         bios.put(win,y,1,fit(text,width),p.get(kind,0))
         y+=1
-    def heading(en,cs):
+    def heading(message_id):
         nonlocal y
-        bios.bar(win,y,fit(" "+tr(lang,en,cs),width),p,c)
+        bios.bar(win,y,fit(" "+t(lang, message_id),width),p,c)
         y+=1
     n=len(profiles)
     if not n:
         return
     if end-y>=n+1:
-        heading("RESOURCE HEALTH","STAV PROSTŘEDKŮ")
+        heading('dashboard.resource_health')
         for profile in profiles:
             tag,kind,details=health(cache.get(monitor.identity(profile),{}))
             line(f"{profile['name']}: {tag}"+(" | "+details if details else ""),kind)
@@ -84,7 +84,7 @@ def draw(win,start,lang,profiles,cache,state,p,c):
     groups=(n+cols-1)//cols
     block=9
     if end-y>=1+groups*block:
-        heading("SERVER INFORMATION","INFORMACE O SERVERECH")
+        heading('dashboard.server_information')
         for slot,profile in enumerate(profiles):
             x=1+(slot%cols)*(card_width+1)
             top=y+(slot//cols)*block
@@ -96,7 +96,7 @@ def draw(win,start,lang,profiles,cache,state,p,c):
             bios.put(win,top+8,x,"└"+"─"*inner+"┘",edge)
         y+=groups*block
     if end-y>=n+2:
-        heading("CONNECTION STATUS","STAV SPOJENÍ")
+        heading('dashboard.connection_status')
         line("SSH AGENT: "+state.get("agent_status","UNKNOWN")+" | "+state.get("key_checked","N/A"),"main")
         for profile in profiles:
             ident=monitor.identity(profile)
@@ -106,14 +106,14 @@ def draw(win,start,lang,profiles,cache,state,p,c):
             line(f"{profile['name']} | SSH {status} | KEY {key} | {stamp(data)}",
                  "green" if status=="ONLINE" and key=="UNLOCKED" else "amber" if status!="ONLINE" else "normal")
     if end-y>=n+1:
-        heading("CPU / RAM HISTORY (samples)","HISTORIE CPU / RAM (vzorky)")
+        heading('dashboard.cpu_ram_history_samples')
         for profile in profiles:
             samples=state.get("history",{}).get(monitor.identity(profile),[])
             name=fit(profile["name"],min(15,max(6,width//4)))
             span=max(1,(width-len(name)-12)//2)
             line(name+" CPU "+dashboard_live.spark(samples,"cpu_pct",span)+" RAM "+dashboard_live.spark(samples,"memory_pct",span),"main")
     if end-y>=n+1:
-        heading("DOCKER STATUS (D toggles)","DOCKER STAV (D přepíná)")
+        heading('dashboard.docker_status_d_toggles')
         for profile in profiles:
             data=cache.get(monitor.identity(profile),{})
             counts=data.get("docker_counts") if state.get("docker") else None
@@ -125,7 +125,7 @@ def draw(win,start,lang,profiles,cache,state,p,c):
                 line(f"{profile['name']} | ALL {total} RUN {run} STOP {stop} OTHER {other} BAD {bad}",
                      "red" if bad else "green")
     if end-y>=n+1:
-        heading("NETWORK / CPU SENSORS","SÍŤ / TEPLOTA CPU")
+        heading('dashboard.network_cpu_sensors')
         for profile in profiles:
             ident=monitor.identity(profile)
             data=cache.get(ident,{})
@@ -134,11 +134,11 @@ def draw(win,start,lang,profiles,cache,state,p,c):
             temp_label=f"{temp:.1f} C" if temp is not None else "N/A"
             line(f"{profile['name']} | RX {dashboard_live.rate_label(rx)} TX {dashboard_live.rate_label(tx)} | CPU {temp_label}","main")
     if end-y>=3:
-        heading("EVENT LOG / SESSION","UDÁLOSTI / RELACE")
+        heading('dashboard.event_log_session')
         events=state.get("events",[])
         count=min(5,end-y-1)
         if not events:
-            line(tr(lang,"No checks recorded yet","Zatím žádné kontroly"),"gray")
+            line(t(lang, 'dashboard.no_checks_recorded_yet'),"gray")
         else:
             for stamp_,name,status in events[-count:]:
                 line(f"{stamp_} | {name} | SSH {status}","green" if status=="ONLINE" else "amber")

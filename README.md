@@ -232,3 +232,7 @@ AI menu 7 or Commander /infra, /infra refresh, /infra sync, /infra diff. A confi
 ### Gitea SSH sync and offline lookup (0.6.0rc12)
 
 Infrastructure menu 7 imports one committed infrastructure.json from a Gitea Docker host via an existing SSH profile. Select the host, owner/repo, branch and container explicitly; standard Gitea Docker storage layout /data/git/repositories is required. Strict known-host checking and noninteractive SSH apply. The selected SSH account needs existing Docker access; this is a read-only application operation, not a read-only SSH account or sandbox. No token, checkout, push or automatic sync. GitHub import remains available. Menu 8 or Commander /infra find NAME searches the stored manifest without network calls or inference. /infra gitea imports; /infra diff compares snapshots. Import timestamp is not measurement time. Failed imports leave the old document unchanged. The import passed an isolated live Gitea, Docker and OpenSSH integration test on Linux; the Android smoke test did not cover Gitea.
+
+## Localization / Překlady
+
+[Translator and developer guide / Návod pro překladatele a vývojáře](docs/localization.md).

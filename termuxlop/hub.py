@@ -4,22 +4,22 @@ import shutil
 import subprocess
 import time
 from . import data_ui, menus, tools, monitor, dashboard_live
-from .menus import tr
+from .i18n import t
 
 
 def palette(options, lang, theme):
-    menus.heading(tr(lang,"Find an action","Najít akci"),theme)
+    menus.heading(t(lang, 'hub.find_an_action'),theme)
     while True:
-        query = input(tr(lang,"Search (Enter cancels): ","Hledat (Enter zruší): ")).strip().casefold()
+        query = input(t(lang, 'hub.search_enter_cancels')).strip().casefold()
         if not query:
             return None
         matches = [(n,t) for n,t in options if query in (n+" "+t).casefold()]
         for n,title in matches:
             menus.option(n,title,theme)
         if not matches:
-            print(tr(lang,"No results","Žádné výsledky"))
+            print(t(lang, 'hub.no_results'))
             continue
-        answer = input(tr(lang,"Action number: ","Číslo akce: ")).strip()
+        answer = input(t(lang, 'hub.action_number')).strip()
         if not answer:
             return None
         for n,_ in matches:
@@ -50,20 +50,18 @@ def servers(lang,theme,vault=None):
             p = entries[i]
             status = ""
             if vault and vault.matches(p):
-                status = tr(lang,"READY · ","ODEMČENO · ") if vault.socket() else tr(lang,"LOCKED · ","ZAMČENO · ")
+                status = t(lang, 'hub.ready') if vault.socket() else t(lang, 'hub.locked')
             rows.append((i+1,status+("★ " if p.get("favorite") else "")+p["name"],
                          f'{p["user"]}@{p["host"]}:{p["port"]}',p.get("group","—"),
                          ", ".join(p.get("tags",[]))))
-        print(data_ui.render("SERVER HUB",("#",tr(lang,"Name","Název"),"SSH",
-              tr(lang,"Group","Skupina"),tr(lang,"Tags","Štítky")),rows,theme))
+        print(data_ui.render("SERVER HUB",("#",t(lang, 'catalog.name'),"SSH",
+              t(lang, 'hub.group'),t(lang, 'hub.tags')),rows,theme))
         if not rows:
-            print(tr(lang,"No matches","Žádné výsledky"))
-        print(tr(lang,"/text filter · /* favorites · / all · 0 back",
-                 "/text filtr · /* oblíbené · / vše · 0 zpět"))
+            print(t(lang, 'hub.no_matches'))
+        print(t(lang, 'hub.text_filter_favorites_all_0_back'))
         if vault:
-            print(tr(lang,"Vault: number connects · eN edits · L locks",
-                     "Trezor: číslo připojí · eN upraví · L zamkne"))
-        value = input(tr(lang,"Number: ","Číslo: ")).strip()
+            print(t(lang, 'hub.vault_number_connects_en_edits_l_locks'))
+        value = input(t(lang, 'hub.number')).strip()
         if vault and value.lower()=="l":
             vault.lock()
             continue
@@ -88,8 +86,7 @@ def servers(lang,theme,vault=None):
             return
         original = list(entries)
         p = entries[i] = dict(p)
-        action = input(tr(lang,"1 Connect · 2 Toggle ★ · 3 Group / tags · Enter back: ",
-                         "1 Připojit · 2 Přepnout ★ · 3 Skupina / štítky · Enter zpět: ")).strip()
+        action = input(t(lang, 'hub.profile_choices')).strip()
         if action=="1":
             if vault and vault.matches(p):
                 vault.unlock()
@@ -98,15 +95,14 @@ def servers(lang,theme,vault=None):
         if action=="2":
             p["favorite"] = not p.get("favorite")
         elif action=="3":
-            group = menus.field(lang,"Group (- clears)","Skupina (- smaže)",p.get("group",""))
-            tags = menus.field(lang,"Tags separated by commas (- clears)",
-                               "Štítky oddělené čárkou (- smaže)",", ".join(p.get("tags",[])))
+            group = menus.field(lang,'hub.group_clears',p.get("group",""))
+            tags = menus.field(lang,'hub.tags_separated_by_commas_clears',", ".join(p.get("tags",[])))
             p["group"] = "" if group=="-" else group
             p["tags"] = [] if tags=="-" else list(dict.fromkeys(t.strip() for t in tags.split(",") if t.strip()))
         else:
             continue
         if tools.read_profiles("servers") != original:
-            raise ValueError(tr(lang,"Profiles changed. Reopen Server Hub.","Profily se změnily. Otevři Server Hub znovu."))
+            raise ValueError(t(lang, 'hub.profiles_changed_reopen_server_hub'))
         tools.write_profiles("servers",entries)
 
 
@@ -125,16 +121,14 @@ def toggle(state,lang):
     state["notified"] = {}
     if state.get("notifications"):
         state["notifications"] = False
-        print(tr(lang,"Notifications off","Notifikace vypnuté"))
+        print(t(lang, 'hub.notifications_off'))
         return
-    print(tr(lang,"Android may show server names and alerts on the lock screen.",
-             "Android může zobrazit názvy serverů a výstrahy na zamčené obrazovce."))
-    if input(tr(lang,"Enable for this session? [y/N] ","Zapnout pro tuto relaci? [a/N] ")).strip().lower() not in ("a","ano","y","yes"):
+    print(t(lang, 'hub.android_may_show_server_names_and_alerts'))
+    if input(t(lang, 'hub.enable_for_this_session_y_n')).strip().lower() not in ("a","ano","y","yes"):
         return
-    state["notifications"] = notify(tr(lang,"Notifications enabled","Notifikace zapnuté"))
-    print(tr(lang,"Enabled","Zapnuto") if state["notifications"] else
-          tr(lang,"Check Termux:API, termux-api and permissions.",
-             "Zkontroluj Termux:API, balíček termux-api a oprávnění."))
+    state["notifications"] = notify(t(lang, 'hub.notifications_enabled'))
+    print(t(lang, 'hub.enabled') if state["notifications"] else
+          t(lang, 'hub.check_termux_api_termux_api_and_permissions'))
 
 
 def sample(state,profile,data,health):
@@ -202,7 +196,7 @@ def history_view(state,lang,theme):
         rows = list(hourly(state.get("day",{}).get(monitor.identity(p),{}),time.time()))
         if rows:
             data_ui.browse("24 h · MAX · "+p["name"],
-                (tr(lang,"Ago","Před"),tr(lang,"Errors","Chyby"),"CPU","RAM","DSK","°C","RX","TX"),
+                (t(lang, 'hub.ago'),t(lang, 'hub.errors'),"CPU","RAM","DSK","°C","RX","TX"),
                 rows,theme,lang)
             return
-    print(tr(lang,"No readings yet. Refresh with R.","Zatím žádná měření. Obnov klávesou R."))
+    print(t(lang, 'hub.no_readings_yet_refresh_with_r'))

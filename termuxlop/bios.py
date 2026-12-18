@@ -2,6 +2,7 @@
 """Optional curses UI. Never run SSH while curses owns the terminal."""
 import os
 import sys
+from .i18n import t
 from .docker_ui import cells, fit, status, counts
 from .banner import logo_rows
 
@@ -117,7 +118,7 @@ def choice_screen(win,title,options,theme,subtitle,lang="en"):
         for y,note in enumerate(notes,1):
             put(win,y,1,note,p.get("main",0))
         start=2+len(notes)
-        if theme != "hi-tech" and title in ("MAIN MENU","HLAVNÍ MENU"):
+        if theme != "hi-tech" and title == t(lang, "app.main_menu"):
             rows = logo_rows(w - 2, max_rows=max(0, h - start - 8))
             if len(rows) > 1:
                 draw_logo(win, start, rows, p, c)
@@ -133,7 +134,7 @@ def choice_screen(win,title,options,theme,subtitle,lang="en"):
             elif i==selected:
                 attr|=c.A_REVERSE|c.A_BOLD
             put(win,y,1,fit(f" {number:>2}  {label}",max(1,w-3)),attr)
-        bar(win,h-1," ↑↓ Enter | 0 / Esc Zpět" if lang=="cs" else " ↑↓ Enter | 0 / Esc Back",p,c)
+        bar(win,h-1,t(lang, "bios.menu_help"),p,c)
         win.refresh()
         key=win.getch()
         if key in (27,ord("q"),ord("0")):
@@ -193,9 +194,9 @@ def containers_screen(win,rows,lang,theme,select_action):
             put(win,h-5,1,"Status: "+row["status"])
             put(win,h-4,1,"Ports: "+(row.get("ports") or "-"))
             put(win,h-3,1,"Networks: "+(row.get("networks") or "-"))
-        enter=("Výběr" if select_action else "Detail / Akce") if lang=="cs" else ("Select" if select_action else "Detail / Actions")
+        enter=t(lang, "bios.select" if select_action else "bios.detail_actions")
         bar(win,h-2," Enter: "+enter+" | PgUp/PgDn",p,c)
-        bar(win,h-1," ↑↓ / j k | 0 / Esc Zpět | R Obnovit" if lang=="cs" else " ↑↓ / j k | 0 / Esc Back | R Refresh",p,c)
+        bar(win,h-1,t(lang, "bios.containers_help"),p,c)
         win.refresh()
         key=win.getch()
         if key in (27,ord("q"),ord("0")):

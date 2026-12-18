@@ -2,49 +2,47 @@
 """BIOS AI inventory. All network checks are explicit."""
 from pathlib import Path
 from . import ai_models as models, bios, data_ui, menus, tools, ai_local_menu, infra_menu
+from .i18n import affirmative_answers, t
 
 def kind_choice(lang):
-    value=input(menus.tr(lang,"1 Ollama | 2 llama.cpp / OpenAI-compatible | 0 Back: ","1 Ollama | 2 llama.cpp / kompatibilní s OpenAI | 0 Zpět: ")).strip()
+    value=input(t(lang, 'ai.menu.provider_choices')).strip()
     return {"1":"ollama","2":"openai"}.get(value)
 
 def show_models(title,status,rows,theme,lang):
-    tr=menus.tr
-    print(data_ui.pairs(title,[(tr(lang,"API status","Stav API"),status),
-                              (tr(lang,"Models listed","Modely v nabídce"),len(rows) if status=="OK" else "N/A")],theme,lang))
+    print(data_ui.pairs(title,[(t(lang, 'ai.menu.api_status'),status),
+                              (t(lang, 'ai.menu.models_listed'),len(rows) if status=="OK" else "N/A")],theme,lang))
     if status=="OK":
-        data_ui.browse(tr(lang,"ADVERTISED MODELS","DOSTUPNÉ MODELY"),
-                       ("Model",tr(lang,"Size","Velikost"),"Quant."),
+        data_ui.browse(t(lang, 'ai.menu.advertised_models'),
+                       ("Model",t(lang, 'ai.menu.size'),"Quant."),
                        [(name,models.size_label(size),quant) for name,size,quant in rows],theme,lang)
-        print(tr(lang,"Listed does not guarantee loaded or inference-ready.","Seznam neznamená, že je model načtený nebo připravený ke generování."))
+        print(t(lang, 'ai.menu.listed_does_not_guarantee_loaded_or_inference'))
     else:
-        print(tr(lang,"Check API, permissions, SSH keys and port. No changes were made.",
-                      "Zkontroluj API, oprávnění, SSH klíč a port. Nic nebylo změněno."))
+        print(t(lang, 'ai.menu.check_api_permissions_ssh_keys_and_port'))
 
 def local_files(lang,theme):
-    tr=menus.tr
-    print(data_ui.render(menus.tr(lang,"LOCAL ENGINES","MÍSTNÍ ENGINY"),("Engine",tr(lang,"Path","Cesta")),models.local_engines(),theme))
-    root=input(tr(lang,"Model directory [home]: ","Složka modelů [domovská]: ")).strip()
+    print(data_ui.render(t(lang, 'ai.menu.local_engines'),("Engine",t(lang, 'ai.menu.path')),models.local_engines(),theme))
+    root=input(t(lang, 'ai.menu.model_directory_home')).strip()
     rows,partial=models.scan_gguf(Path(root).expanduser() if root else Path.home())
-    data_ui.browse(menus.tr(lang,"LOCAL GGUF","MÍSTNÍ GGUF"),("Model",tr(lang,"Size","Velikost"),menus.tr(lang,"Header","Hlavička"),tr(lang,"Path","Cesta")),
+    data_ui.browse(t(lang, 'ai.menu.local_gguf'),("Model",t(lang, 'ai.menu.size'),t(lang, 'ai.menu.header'),t(lang, 'ai.menu.path')),
                    [(name,models.size_label(size),status,path) for name,path,size,status in rows],theme,lang)
-    print(tr(lang,"Files found: ","Nalezené soubory: ")+str(len(rows)))
+    print(t(lang, 'ai.menu.files_found')+str(len(rows)))
     if partial:
-        print(tr(lang,"Scan limited; try a specific model folder.","Omezená inventura; zadej přímo složku modelů."))
-    print(tr(lang,"GGUF header only; runtime compatibility not tested.","Ověřena jen hlavička GGUF, kompatibilita při spuštění netestována."))
+        print(t(lang, 'ai.menu.scan_limited_try_a_specific_model_folder'))
+    print(t(lang, 'ai.menu.gguf_header_only_runtime_compatibility_not_tested'))
 
 def local_api(lang,theme):
     kind=kind_choice(lang)
     if not kind:
         return
     default=11434 if kind=="ollama" else 8080
-    port=tools.port(input(menus.tr(lang,"Local port","Místní port")+f" [{default}]: ").strip() or default)
+    port=tools.port(input(t(lang, 'ai.menu.local_port')+f" [{default}]: ").strip() or default)
     p=dict(name="Local",kind=kind,url=f"http://127.0.0.1:{port}")
-    show_models(menus.tr(lang,"LOCAL API","MÍSTNÍ API"),*models.direct_models(p),theme,lang)
+    show_models(t(lang, 'ai.menu.local_api'),*models.direct_models(p),theme,lang)
 
 def ssh_api(lang,theme):
     profiles=tools.read_profiles("servers")
     if not profiles:
-        print(menus.tr(lang,"Add an SSH profile first.","Nejprve přidej SSH profil."))
+        print(t(lang, 'ai.menu.add_an_ssh_profile_first'))
         return
     i=menus.index_for(profiles,lang)
     if i is None:
@@ -53,25 +51,23 @@ def ssh_api(lang,theme):
     if not kind:
         return
     default=11434 if kind=="ollama" else 8080
-    port=tools.port(input(menus.tr(lang,"Remote localhost port","Port na vzdáleném localhostu")+f" [{default}]: ").strip() or default)
+    port=tools.port(input(t(lang, 'ai.menu.remote_localhost_port')+f" [{default}]: ").strip() or default)
     p=profiles[i]
     show_models(p["name"]+" / SSH / "+str(port),*models.remote_models(p,kind,port),theme,lang)
 
 def endpoints(lang,theme):
-    tr=menus.tr
     while True:
         rows=models.read_endpoints()
         print(data_ui.render("AI API PROFILES",("#","Name","API","URL"),
                              [(i,p["name"],p["kind"],p["url"]) for i,p in enumerate(rows,1)],theme))
-        choice=input(tr(lang,"1 Check | 2 Add | 3 Delete | 0 Back: ",
-                             "1 Ověřit | 2 Přidat | 3 Odstranit | 0 Zpět: ")).strip()
+        choice=input(t(lang, 'ai.menu.profile_choices')).strip()
         if choice in ("","0"):
             return
         if choice=="2":
             kind=kind_choice(lang)
             if kind:
-                name=input(tr(lang,"Name: ","Název: ")).strip()
-                url=input(tr(lang,"Base URL (no credentials): ","Základní URL (bez tajných údajů): ")).strip()
+                name=input(t(lang, 'ai.menu.name')).strip()
+                url=input(t(lang, 'ai.menu.base_url_no_credentials')).strip()
                 rows.append(models.endpoint(dict(name=name,kind=kind,url=url)))
                 models.write_endpoints(rows)
             continue
@@ -83,28 +79,26 @@ def endpoints(lang,theme):
         if choice=="1":
             show_models(rows[i]["name"],*models.direct_models(rows[i]),theme,lang)
             menus.pause(lang)
-        elif input(tr(lang,"Delete profile? [y/N]: ","Odstranit profil? [a/N]: ")).strip().lower() in (("a","ano") if lang=="cs" else ("y","yes")):
+        elif input(t(lang, 'common.delete_profile_confirm')).strip().lower() in affirmative_answers(lang):
             del rows[i]
             models.write_endpoints(rows)
 
 def menu(lang,theme,cache=None,state=None):
     cache={} if cache is None else cache
     state={} if state is None else state
-    tr=menus.tr
-    choices=[("1",tr(lang,"Local GGUF files and engines","Místní GGUF modely a enginy")),
-             ("2",tr(lang,"Local model API","Místní modelové API")),
-             ("3",tr(lang,"Remote model API via SSH","Vzdálené modely přes SSH")),
-             ("4",tr(lang,"Direct API profiles / VPN / HTTPS","Přímá API připojení / VPN / HTTPS")),
-             ("5",tr(lang,"Local AI Runtime / Commander","Místní AI Runtime / Commander")),
-             ("6",tr(lang,"Quick AI chat","Rychlý AI chat")),
-             ("7",tr(lang,"Infrastructure memory / Git","Paměť infrastruktury / Git")),
-             ("0",tr(lang,"Back","Zpět"))]
+    choices=[("1",t(lang, 'ai.menu.local_gguf_files_and_engines')),
+             ("2",t(lang, 'ai.menu.local_model_api')),
+             ("3",t(lang, 'ai.menu.remote_model_api_via_ssh')),
+             ("4",t(lang, 'ai.menu.direct_api_profiles_vpn_https')),
+             ("5",t(lang, 'ai.menu.local_ai_runtime_commander')),
+             ("6",t(lang, 'ai.menu.quick_ai_chat')),
+             ("7",t(lang, 'ai.menu.infrastructure_memory_git')),
+             ("0",t(lang, 'common.back'))]
     while True:
-        used,choice=bios.choose(menus.tr(lang,"AI MODEL MANAGER","SPRÁVCE AI MODELŮ"),choices,theme,
-            tr(lang,"Local inference | Read-only tools | No cloud fallback",
-                    "Lokální inference | Nástroje pouze pro čtení | Bez cloudu"),lang=lang)
+        used,choice=bios.choose(t(lang, 'ai.menu.ai_model_manager'),choices,theme,
+            t(lang, 'ai.menu.local_inference_read_only_tools_no_cloud'),lang=lang)
         if not used:
-            menus.heading(menus.tr(lang,"AI MODEL MANAGER","SPRÁVCE AI MODELŮ"),theme)
+            menus.heading(t(lang, 'ai.menu.ai_model_manager'),theme)
             for number,label in choices:
                 menus.option(number,label,theme)
             menus.finish(theme)
@@ -115,20 +109,18 @@ def menu(lang,theme,cache=None,state=None):
 
 
 def center_options(lang):
-    tr = menus.tr
     return [
-        ("C6",tr(lang,"Quick chat","Rychlý chat")),
-        ("C5",tr(lang,"Local runtime","Místní AI")),
-        ("C1",tr(lang,"GGUF & engines","GGUF a enginy")),
-        ("C2",tr(lang,"Local API","Místní API")),
-        ("C3",tr(lang,"API via SSH","API přes SSH")),
-        ("C4",tr(lang,"API profiles","API profily")),
-        ("C7",tr(lang,"Memory & Git","Paměť a Git")),
+        ("C6",t(lang, 'ai.menu.quick_chat')),
+        ("C5",t(lang, 'ai.menu.local_runtime')),
+        ("C1",t(lang, 'ai.menu.gguf_engines')),
+        ("C2",t(lang, 'ai.menu.local_api_2')),
+        ("C3",t(lang, 'ai.menu.api_via_ssh')),
+        ("C4",t(lang, 'ai.menu.api_profiles')),
+        ("C7",t(lang, 'ai.menu.memory_git')),
     ]
 
 
 def launch(choice,lang,theme,cache,state):
-    tr = menus.tr
     if choice=="7":
         infra_menu.menu(lang,theme)
         return
@@ -140,5 +132,5 @@ def launch(choice,lang,theme,cache,state):
         try:
             action(lang,theme)
         except (ValueError,OSError,KeyError,TypeError) as exc:
-            print(tr(lang,"Error: ","Chyba: ")+data_ui.value_text(exc))
+            print(t(lang, 'common.error_prefix')+data_ui.value_text(exc))
         menus.pause(lang)

@@ -3,16 +3,16 @@
 import time
 from . import key_agent, bios, menus, tools, monitor, __version__, data_ui, dashboard_extra, dashboard_live
 from .docker_ui import fit, panel, clear
+from .i18n import t
 
 def tabs(lang):
-    tr=menus.tr
     return [
-        (tr(lang,"Dashboard","Přehled"), []),
-        (tr(lang,"Servers","Servery"), [("13","Server Hub"),("16",tr(lang,"Secure Vault","Trezor SSH")),("14",tr(lang,"24h history","Historie 24 h")),("15",tr(lang,"Notifications","Notifikace")),("02",tr(lang,"SSH profiles / connect","SSH profily / připojení")),("10",tr(lang,"Server monitor","Monitoring serverů")),("11",tr(lang,"SSH key manager","Správce SSH klíčů"))]),
-        ("Docker", [("09",tr(lang,"Docker manager","Správce Dockeru"))]),
-        ("AI", [("12",tr(lang,"AI model manager","Správce AI modelů"))]),
-        (tr(lang,"Tools","Nástroje"), [("01",tr(lang,"Local system","Místní systém")),("03",tr(lang,"Network tools","Síťové nástroje")),("04",tr(lang,"Applications","Moje aplikace"))]),
-        (tr(lang,"Setup","Nastavení"), [("05",tr(lang,"Profile","Profil")),("06",tr(lang,"Theme","Motiv")),("07",tr(lang,"Check updates","Kontrola aktualizací")),("08",tr(lang,"About","O aplikaci")),("17",tr(lang,"Getting started","Průvodce nastavením")),("00",tr(lang,"Exit","Konec"))]),
+        (t(lang, 'control.dashboard'), []),
+        (t(lang, 'control.servers'), [("13","Server Hub"),("16",t(lang, 'app.secure_vault')),("14",t(lang, 'app.history_24h')),("15",t(lang, 'control.notifications')),("02",t(lang, 'control.ssh_profiles_connect')),("10",t(lang, 'app.server_monitor')),("11",t(lang, 'app.ssh_key_manager'))]),
+        ("Docker", [("09",t(lang, 'app.docker_manager'))]),
+        ("AI", [("12",t(lang, 'app.ai_model_manager'))]),
+        (t(lang, 'control.tools'), [("01",t(lang, 'control.local_system')),("03",t(lang, 'app.network_tools')),("04",t(lang, 'app.applications'))]),
+        (t(lang, 'control.setup'), [("05",t(lang, 'control.profile')),("06",t(lang, 'control.theme')),("07",t(lang, 'control.check_updates')),("08",t(lang, 'app.about')),("17",t(lang, 'app.getting_started')),("00",t(lang, 'app.exit'))]),
     ]
 
 def metric_row(profile,data,width):
@@ -74,16 +74,15 @@ def draw_meter_card(win, y, x, width, profile, data, selected, p, c):
 def draw_dashboard(win, lang, profiles, cache, selected, p, c, state=None):
     h,w=win.getmaxyx()
     width=w-2
-    tr=menus.tr
     visible,first,end,columns=dashboard_layout(h,width,len(profiles),selected)
     online=sum(cache.get(monitor.identity(v),{}).get("state")=="ONLINE" for v in profiles)
     checked=sum(monitor.identity(v) in cache for v in profiles)
     auto=(str(state.get("auto",0))+"s" if state.get("auto") else "OFF") if state is not None else "OFF"
-    bios.put(win,2,1,fit(f"HOSTS {len(profiles)} | SSH OK {online} | {tr(lang,'CHECKED','OVĚŘENO')} {checked} | AUTO {auto}",width),p.get("main",0)|c.A_BOLD)
+    bios.put(win,2,1,fit(f"HOSTS {len(profiles)} | SSH OK {online} | {t(lang, 'control.checked')} {checked} | AUTO {auto}",width),p.get("main",0)|c.A_BOLD)
     header=("SERVER" if width<45 else fit("SERVER",width-29)+" STATE        CPU  RAM DISK")
     bios.bar(win,3,header,p,c)
     if not profiles:
-        bios.put(win,5,1,tr(lang,"Add your first SSH profile in Servers.","Přidej první SSH profil v Servery."))
+        bios.put(win,5,1,t(lang, 'control.add_your_first_ssh_profile_in_servers'))
         return visible
     for i,profile in enumerate(profiles[first:end],first):
         data=cache.get(monitor.identity(profile),{})
@@ -95,7 +94,7 @@ def draw_dashboard(win, lang, profiles, cache, selected, p, c, state=None):
     meter_y=4+end-first
     page=first//visible+1
     pages=(len(profiles)+visible-1)//visible
-    heading=tr(lang," RESOURCE SNAPSHOTS"," PŘEHLED VYTÍŽENÍ")
+    heading=t(lang, 'control.resource_snapshots')
     bios.bar(win,meter_y,heading+f" | {page}/{pages}",p,c)
     gap=1
     card_width=(width-gap*(columns-1))//columns
@@ -108,7 +107,7 @@ def draw_dashboard(win, lang, profiles, cache, selected, p, c, state=None):
     footer_y=meter_y+1+5*((end-first+columns-1)//columns)
     if footer_y < h-2:
         checked_at=time.strftime("%H:%M:%S",time.localtime(data["checked"])) if data.get("checked") else "N/A"
-        note=tr(lang,"Snapshot (R to refresh)","Snímek (R obnoví)")
+        note=t(lang, 'control.snapshot_r_to_refresh')
         bios.put(win,footer_y,1,fit(f"{note} | {profiles[selected]['name']} | {checked_at}",width),p.get("main",0))
         if state is not None:
             dashboard_extra.draw(win,footer_y+2,lang,profiles[first:end],cache,state,p,c)
@@ -140,7 +139,7 @@ def screen(win,lang,theme,username,profiles,cache,state):
                 state["dashboard_selected"] = selected
             visible = neon.draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, c)
         else:
-            bios.bar(win,0,menus.tr(lang," TERMUXLOP CONTROL CENTER | v"," TERMUXLOP PŘEHLED | v")+__version__,p,c)
+            bios.bar(win,0,t(lang, 'control.termuxlop_control_center_v')+__version__,p,c)
             title=groups[tab][0]
             nav=" ".join(("["+n+"]") if i==tab else n for i,(n,_) in enumerate(groups))
             bios.put(win,1,1,nav if len(nav)<=width else f"< {title} ({tab+1}/{len(groups)}) >",p.get("main",0)|c.A_BOLD)
@@ -149,7 +148,7 @@ def screen(win,lang,theme,username,profiles,cache,state):
                 selected=max(0,min(selected,len(profiles)-1))
                 state["dashboard_selected"]=selected
                 visible=draw_dashboard(win,lang,profiles,cache,selected,p,c,state)
-                bios.bar(win,h-2,menus.tr(lang," R Refresh | A Auto | D Docker | Enter Detail"," R Obnovit | A Auto | D Docker | Enter Detail"),p,c)
+                bios.bar(win,h-2,t(lang, 'control.r_refresh_a_auto_d_docker_enter'),p,c)
             else:
                 bios.put(win,2,1,username,p.get("normal",0))
                 options=groups[tab][1]
@@ -162,8 +161,8 @@ def screen(win,lang,theme,username,profiles,cache,state):
                     if first+y-4==selected:
                         attr|=c.A_REVERSE|c.A_BOLD
                     bios.put(win,y,1,fit(f" {number}  {label}",width),attr)
-                bios.bar(win,h-2,menus.tr(lang," Enter Open | 0 Exit"," Enter Otevřít | 0 Konec"),p,c)
-            bios.bar(win,h-1,menus.tr(lang," / Find | ← → Tabs | ↑ ↓ Select | Esc Exit"," / Hledat | ← → Karty | ↑ ↓ Výběr | Esc Konec"),p,c)
+                bios.bar(win,h-2,t(lang, 'control.enter_open_0_exit'),p,c)
+            bios.bar(win,h-1,t(lang, 'control.find_tabs_select_esc_exit'),p,c)
         win.refresh()
         auto=tab==0 and bool(profiles) and bool(state.get("auto",0))
         if auto and dashboard_live.due(state,time.monotonic()):
@@ -227,9 +226,9 @@ def get_profiles(lang):
 def show_detail(profile,cache,lang,theme,state=None):
     key=monitor.identity(profile)
     clear()
-    title=menus.tr(lang,"SERVER DETAIL","DETAIL SERVERU")+" | "+profile["name"]+" | "+profile["host"]
+    title=t(lang, 'control.server_detail')+" | "+profile["name"]+" | "+profile["host"]
     print(data_ui.pairs(title, monitor.detail_rows(profile,cache.get(key),lang), theme, lang))
-    question=menus.tr(lang,"Refresh with interactive SSH? [Y/n]: ","Obnovit přes interaktivní SSH? [A/n]: ")
+    question=t(lang, 'control.refresh_with_interactive_ssh_y_n')
     if input(question).strip().lower() in ("","y","yes","a","ano"):
         cache[key]=monitor.probe(profile,interactive=True,docker=bool(state and state.get("docker")))
         if state is not None:
@@ -263,7 +262,7 @@ def choose(data,cache,state,agent=None):
             return True,value
         if action=="refresh":
             clear()
-            print(menus.tr(lang,"Checking SSH profiles (no password prompts)...","Kontroluji SSH profily (bez dotazů na heslo)..."),flush=True)
+            print(t(lang, 'control.checking_ssh_profiles_no_password_prompts'),flush=True)
             cache.update(monitor.refresh_all(profiles,docker=state.get("docker",False)))
             dashboard_extra.record(state,profiles,cache)
             dashboard_extra.key_snapshot(state,agent,profiles)
@@ -276,7 +275,7 @@ def plain_monitor(data,cache,state=None):
     lang,theme=data["language"],data["theme"]
     profiles=get_profiles(lang)
     if not profiles:
-        print(menus.tr(lang,"No SSH profiles.","Žádné SSH profily."))
+        print(t(lang, 'control.no_ssh_profiles'))
         menus.pause(lang)
         return
     while True:
@@ -286,8 +285,8 @@ def plain_monitor(data,cache,state=None):
             d=cache.get(monitor.identity(p),{})
             rows.append((i,p["name"],d.get("state","NOT CHECKED"),monitor.pct(d.get("cpu_pct")),
                          monitor.pct(d.get("memory_pct")),monitor.pct(d.get("disk_pct"))))
-        print(data_ui.render(menus.tr(lang,"SERVER MONITOR","MONITORING SERVERŮ"),("#","Server","Stav" if lang=="cs" else "State","CPU","RAM","Disk"),rows,theme))
-        value=input(menus.tr(lang,"R Refresh all | Number Detail | 0 Back: ","R Obnovit | Číslo Detail | 0 Zpět: ")).strip().lower()
+        print(data_ui.render(t(lang, 'control.server_monitor'),("#","Server",t(lang, "control.state"),"CPU","RAM","Disk"),rows,theme))
+        value=input(t(lang, 'control.r_refresh_all_number_detail_0_back')).strip().lower()
         if value in ("0",""):
             return
         if value=="r":

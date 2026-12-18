@@ -3,6 +3,7 @@
 import concurrent.futures
 import re
 from . import ai_diagnostics, ai_router, data_ui, menus
+from .i18n import t
 
 ALIASES=(
     ("nginx proxy manager","npm","jc21 nginx proxy manager"),
@@ -44,14 +45,13 @@ def scan(profiles,term):
         return list(pool.map(lambda p:inspect(p,term),profiles))
 
 def display(profiles,term,lang,theme):
-    tr=menus.tr
     results=scan(profiles,term)
     rows=[]
     checks=[]
     running=stopped=0
     for result in results:
         checks.append((result["name"],result["status"],result["scanned"],
-                       tr(lang,"Yes","Ano") if result["complete"] else tr(lang,"No","Ne")))
+                       t(lang, 'ai_commander.yes') if result["complete"] else t(lang, 'ai_commander.no')))
         for name,image,state,status in result["matches"]:
             rows.append((result["name"],name,image,state,status))
             if state=="running":
@@ -60,16 +60,13 @@ def display(profiles,term,lang,theme):
                 stopped+=1
     print(data_ui.render("SERVICE DISCOVERY / "+term,
           ("Server","Container","Image","State","Status"),rows,theme))
-    print(data_ui.render(tr(lang,"SCAN COVERAGE","ROZSAH KONTROLY"),
-          ("Server","Status",tr(lang,"Scanned","Zkontrolováno"),tr(lang,"Complete","Úplné")),checks,theme))
+    print(data_ui.render(t(lang, 'ai_discovery.scan_coverage'),
+          ("Server","Status",t(lang, 'ai_discovery.scanned'),t(lang, 'ai_discovery.complete')),checks,theme))
     complete=bool(results) and all(x["complete"] for x in results)
     if not rows:
-        print(tr(lang,"No matching Docker container in checked records.",
-                      "V prověřených Docker záznamech nebyla nalezena shoda."))
+        print(t(lang, 'ai_discovery.no_matching_docker_container_in_checked_records'))
     if not complete:
-        print(tr(lang,"Search incomplete; other matches may exist.",
-                      "Kontrola není úplná; další shody mohou existovat."))
-    print(tr(lang,"Container name/image matches only; running does not prove service health. Native services are not searched.",
-                  "Shoda názvu/obrazu kontejneru; stav running neprokazuje funkčnost služby. Služby mimo Docker se neprohledávají."))
+        print(t(lang, 'ai_discovery.search_incomplete_other_matches_may_exist'))
+    print(t(lang, 'ai_discovery.container_name_image_matches_only_running_does'))
     return {"service_search":{"running":running,"other":stopped,"complete":complete,
                              "hosts":len(results)}}

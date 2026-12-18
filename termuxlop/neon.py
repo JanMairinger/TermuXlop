@@ -4,7 +4,7 @@ import os
 from .banner import wordmark
 from . import __version__, bios, monitor, dashboard_extra, dashboard_live
 from .docker_ui import fit
-from .menus import tr
+from .i18n import t
 
 # Indexed xterm colors, with an eight-color fallback.
 def colors(c):
@@ -98,10 +98,10 @@ def draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, 
             options = [(n,t+(" ✓" if state.get("notifications") else " –") if n=="15" else t)
                        for n,t in options]
         if tab == 3 and "engine" in state:
-            title = tr(lang, "AI CENTER", "AI CENTRUM")
+            title = t(lang, 'neon.ai_center')
         if not tab:
-            title = tr(lang, "Start here", "Začni tady")
-            options = [("02", tr(lang, "SSH manager", "Správce SSH"))]
+            title = t(lang, 'neon.start_here')
+            options = [("02", t(lang, 'app.ssh_manager'))]
         offset = 0
         rows = wordmark(width,h-max(16,2*len(options)+8))
         if len(rows)>1:
@@ -117,16 +117,16 @@ def draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, 
             put(y, 1, fit((" › " if active else "   ")+num+"  "+label, width),
                 "header" if active else "normal", active)
         if not tab:
-            put(7+offset, 1, fit(tr(lang,"No servers yet","Zatím žádné servery"),width), "gray")
+            put(7+offset, 1, fit(t(lang, 'neon.no_servers_yet'),width), "gray")
             if h >= 18:
-                put(8+offset, 1, fit(tr(lang, "Enter opens SSH manager", "Enter otevře správce SSH"),width), "gray")
+                put(8+offset, 1, fit(t(lang, 'neon.enter_opens_ssh_manager'),width), "gray")
                 put(9+offset, 1, "─"*width, "gray")
                 for i, (key, label) in enumerate([("S",names[1]),("D","Docker"),("T",names[-1])]):
                     put(10+offset+i, 1, f" {key}   {label}", "main")
         if tab == 3 and "engine" in state and h-3 > 5+offset+(len(options)-1)*step:
-            note = "llama-server " + ("✓" if state["engine"] else tr(lang,"missing","chybí"))
+            note = "llama-server " + ("✓" if state["engine"] else t(lang, 'neon.missing'))
             put(h-3, 1, note, "green" if state["engine"] else "amber")
-        put(h-2, 1, tr(lang, " Enter  Open", " Enter  Otevřít"), "main")
+        put(h-2, 1, t(lang, 'neon.enter_open'), "main")
         return len(options)
 
     cols = 2 if width >= 70 else 1
@@ -141,13 +141,13 @@ def draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, 
         name = fit(profiles[index]["name"],min(14,width//3)).rstrip()
         put(3,1,fit(f"!{len(issues)} {name}  {details}",width),"red" if level<2 else "amber", True)
     else:
-        put(3,1,fit(tr(lang,"G Graphs","G Grafy")+"   ! "+tr(lang,"Alerts","Výstrahy"),width),"gray")
+        put(3,1,fit(t(lang, 'neon.g_graphs')+"   ! "+t(lang, 'neon.alerts'),width),"gray")
     card = (width-cols+1)//cols
     for slot, profile in enumerate(profiles[first:first+capacity]):
         y, x = 4+slot//cols*7, 1+slot%cols*(card+1)
         data = cache.get(monitor.identity(profile), {})
         active = first+slot == selected
-        status = data.get("state", tr(lang,"UNCHECKED","NEOVĚŘENO"))
+        status = data.get("state", t(lang, 'neon.unchecked'))
         ok = status == "ONLINE"
         put(y, x, fit((" › " if active else "   ")+profile["name"],card),
             "header" if active else "tile", True)
@@ -173,7 +173,7 @@ def draw(win, lang, username, groups, tab, profiles, cache, selected, state, p, 
     bottom = 4+7*((min(len(profiles),end)-first+cols-1)//cols)
     if bottom < h-2:
         dashboard_extra.draw(win,bottom,lang,profiles[first:end],cache,state,p,c)
-    hint = tr(lang,"R Refresh  A Auto  D Docker  Enter Detail","R Obnovit  A Auto  D Docker  Enter Detail")
+    hint = t(lang, 'neon.r_refresh_a_auto_d_docker_enter')
     hint += "  G  !"
     put(h-2, 1, hint if len(hint)<=width else "R ↻  A  D  G  !  Enter ↗", "main")
     return capacity

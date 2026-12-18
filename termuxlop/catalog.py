@@ -4,7 +4,7 @@ import re
 import secrets
 from typing import NamedTuple
 from . import bios, data_ui, docker_list, menus, tools
-from .menus import tr
+from .i18n import affirmative_answers, confirmation_token, t
 
 
 class Image(NamedTuple):
@@ -42,10 +42,10 @@ def plan(key, name, port, restart):
 
 def menu(profile,lang,theme,sudo,session):
     from . import docker
-    title = tr(lang,"Docker catalog","Katalog Dockeru")
+    title = t(lang, 'catalog.docker_catalog')
     keys = list(IMAGES)
     options = [(str(i),item.title) for i,item in enumerate(IMAGES.values(),1)]
-    options.append(("0",tr(lang,"Back","Zpět")))
+    options.append(("0",t(lang, 'common.back')))
     used,choice = bios.choose(title,options,theme,profile["name"]+" · Docker Hub",lang=lang)
     if not used:
         menus.heading(title,theme)
@@ -57,42 +57,35 @@ def menu(profile,lang,theme,sudo,session):
     key = keys[int(choice)-1]
     spec = IMAGES[key]
     print(spec.title, "·", spec.image)
-    name = menus.field(lang,"Container name","Název kontejneru","tx-"+key)
-    port = tools.port(menus.field(lang,"Server port","Port serveru",str(spec.default)))
-    restart = input(tr(lang,"Restart unless stopped? [y/N] ",
-                       "Automatický restart až do ručního zastavení? [a/N] ")).strip().lower()
-    parts = plan(key,name,port,restart in (("a","ano") if lang=="cs" else ("y","yes")))
+    name = menus.field(lang,'catalog.container_name',"tx-"+key)
+    port = tools.port(menus.field(lang,'catalog.server_port',str(spec.default)))
+    restart = input(t(lang, 'catalog.restart_unless_stopped_y_n')).strip().lower()
+    parts = plan(key,name,port,restart in affirmative_answers(lang))
     args = docker.remote_args(profile,parts,sudo,session)
     target = f'{profile["name"]} ({profile["user"]}@{profile["host"]}:{profile["port"]})'
     url = f"http://127.0.0.1:{port}"
-    rows = [("SSH",target),("Docker Hub",spec.image),(tr(lang,"Name","Název"),name),
+    rows = [("SSH",target),("Docker Hub",spec.image),(t(lang, 'catalog.name'),name),
             ("HTTP",url),("Restart",parts[parts.index("--restart")+1])]
-    rows.extend((tr(lang,"Volume","Svazek"),value) for value in parts if value.startswith("type=volume,"))
-    print(data_ui.pairs(tr(lang,"Deploy preview","Náhled nasazení"),rows,theme,lang))
+    rows.extend((t(lang, 'catalog.volume'),value) for value in parts if value.startswith("type=volume,"))
+    print(data_ui.pairs(t(lang, 'catalog.deploy_preview'),rows,theme,lang))
     print(args[-1])
-    print(tr(lang,"Downloads the current tag and starts a new container. URL is local to the server.",
-             "Stáhne aktuální obraz pod tímto tagem a spustí nový kontejner. URL platí na serveru."))
+    print(t(lang, 'catalog.downloads_the_current_tag_and_starts_a'))
     if spec.volumes:
-        print(tr(lang,"New volumes persist after container removal.",
-                 "Nové svazky zůstanou i po odstranění kontejneru."))
-    token = tr(lang,"YES","ANO")
-    if input(tr(lang,"Type YES to deploy: ","Pro nasazení napiš ANO: ")).strip()!=token:
+        print(t(lang, 'catalog.new_volumes_persist_after_container_removal'))
+    token = confirmation_token(lang)
+    if input(t(lang, 'catalog.type_token_to_deploy', token=token)).strip()!=token:
         return False
     if docker_list.safe_run(args):
-        print(tr(lang,"Deployment failed or interrupted. Check containers and volumes before retrying.",
-                 "Nasazení selhalo nebo bylo přerušeno. Před opakováním ověř kontejnery a svazky."))
+        print(t(lang, 'catalog.deployment_failed_or_interrupted_check_containers_and'))
         return True
-    print(tr(lang,"Docker accepted the request. Checking status…",
-             "Docker přijal požadavek. Ověřuji stav…"))
+    print(t(lang, 'catalog.docker_accepted_the_request_checking_status'))
     containers = docker_list.capture(docker.command_args(profile,"structured_ps",sudo=sudo,session=session))
     row = next((r for r in containers if r["name"]==name),None)
     if row and row["state"]=="running":
         print(name, "·", row["status"], "·", url)
-        if row.get("ports") and input(tr(lang,"Open via SSH? [y/N] ",
-                "Otevřít přes SSH? [a/N] ")).strip().lower() in ("a","ano","y","yes"):
+        if row.get("ports") and input(t(lang, 'catalog.open_via_ssh_y_n')).strip().lower() in ("a","ano","y","yes"):
             from . import docker_web
             docker_web.menu(profile,row,lang,session)
     else:
-        print(tr(lang,"Running state not confirmed. Check logs.",
-                 "Běh nepotvrzen. Zkontroluj logy."),row["status"] if row else "")
+        print(t(lang, 'catalog.running_state_not_confirmed_check_logs'),row["status"] if row else "")
     return True

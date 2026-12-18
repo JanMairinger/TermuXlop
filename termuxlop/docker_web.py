@@ -4,8 +4,8 @@ import re
 import shutil
 import subprocess
 from . import tools
-from .menus import tr
 from .ssh_session import SSHSession
+from .i18n import t
 
 
 def bindings(ports):
@@ -47,25 +47,23 @@ def browser(url):
 def menu(profile,row,lang,session):
     ports = bindings(row.get("ports",""))
     if row.get("state")!="running" or not ports:
-        print(tr(lang,"Requires a running container with a published IPv4 TCP port.",
-                 "Je potřeba běžící kontejner s publikovaným IPv4 TCP portem."))
+        print(t(lang, 'docker_web.requires_a_running_container_with_a_published'))
         return
     for i,(host,inside) in enumerate(ports,1):
         print(f"{i}. 127.0.0.1:{host} → {row['name']}:{inside}")
     index = 0
     if len(ports)>1:
-        answer = input(tr(lang,"Web port number (Enter cancels): ","Číslo webového portu (Enter zruší): ")).strip()
+        answer = input(t(lang, 'docker_web.web_port_number_enter_cancels')).strip()
         if answer not in {str(n+1) for n in range(len(ports))}:
             return
         index = int(answer)-1
     remote,inside = ports[index]
     default = remote if remote>=1024 else remote+8000
-    local = tools.port(input(tr(lang,"Local port","Port v telefonu")+f" [{default}]: ").strip() or default)
+    local = tools.port(input(t(lang, 'docker_web.local_port')+f" [{default}]: ").strip() or default)
     scheme = "https" if inside in (443,8443) else "http"
     url = f"{scheme}://127.0.0.1:{local}"
     print(f"{url} → SSH {profile['user']}@{profile['host']}:{profile['port']} → 127.0.0.1:{remote}")
-    choice = input(tr(lang,"1 Browser · 2 Tunnel only · Enter cancel: ",
-                "1 Prohlížeč · 2 Jen tunel · Enter zruší: ")).strip()
+    choice = input(t(lang, 'docker_web.open_choices')).strip()
     if choice not in ("1","2"):
         return
     own = session is None or not session.socket
@@ -73,22 +71,20 @@ def menu(profile,row,lang,session):
         session = SSHSession(profile)
     try:
         if own and not session.start():
-            print(tr(lang,"SSH unavailable","SSH není dostupné"))
+            print(t(lang, 'docker_web.ssh_unavailable'))
             return
         if not forward(session,"forward",local,remote):
-            print(tr(lang,"Cannot open tunnel. Try another local port or reconnect SSH.",
-                     "Tunel nelze otevřít. Zkus jiný místní port nebo obnov SSH."))
+            print(t(lang, 'docker_web.cannot_open_tunnel_try_another_local_port'))
             return
         try:
             print(url,flush=True)
             if choice=="1":
                 browser(url)
-            input(tr(lang,"Keep this screen open. Enter closes the tunnel.",
-                     "Nech tuto obrazovku otevřenou. Enter zavře tunel."))
+            input(t(lang, 'docker_web.keep_this_screen_open_enter_closes_the'))
         finally:
             if not own and not forward(session,"cancel",local,remote):
                 session.close()
-                print(tr(lang,"SSH session closed","SSH spojení ukončeno"))
+                print(t(lang, 'docker_web.ssh_session_closed'))
     finally:
         if own:
             session.close()

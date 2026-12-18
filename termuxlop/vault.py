@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 from . import config, key_agent, menus, secure_access, tools
-from .menus import tr
+from .i18n import confirmation_token, t
 
 NAME = "termuxlop-vault"
 TIMEOUTS = (0, 5, 15, 30, 60)
@@ -117,23 +117,18 @@ def wizard(vault, lang, theme):
         return
     profile = profiles[index]
     print(f'{profile["name"]}   {profile["user"]}@{profile["host"]}:{profile["port"]}')
-    print(tr(lang,"This shared key grants access to every enrolled account.",
-             "Jeden společný klíč umožní přístup ke všem přiřazeným účtům."))
+    print(t(lang, 'vault.this_shared_key_grants_access_to_every'))
     if profile.get("key") and not vault.matches(profile):
-        print(tr(lang,"This replaces the profile's key selection only.",
-                 "Změní se přiřazení klíče v profilu. Původní soubor zůstane."))
+        print(t(lang, 'vault.this_replaces_the_profile_s_key_selection'))
     if not os.path.lexists(vault.path):
-        print(tr(lang,"Choose a strong master passphrase in OpenSSH.",
-                 "V OpenSSH zvol silnou hlavní přístupovou frázi."))
+        print(t(lang, 'vault.choose_a_strong_master_passphrase_in_openssh'))
         secure_access.generate(NAME)
     vault.unlock()
-    print(tr(lang,"Verify the server fingerprint. Only the public key is sent.",
-             "Ověř otisk serveru. Odesílá se jen veřejný klíč."))
-    action = input(tr(lang,"1 Install and verify · 2 Verify existing · Enter back: ",
-                      "1 Nainstalovat a ověřit · 2 Pouze ověřit · Enter zpět: ")).strip()
+    print(t(lang, 'vault.verify_the_server_fingerprint_only_the_public'))
+    action = input(t(lang, 'vault.enrollment_choices')).strip()
     if action not in ("1","2"):
         return
-    if input(tr(lang,"Type YES to continue: ","Pro pokračování napiš ANO: ")).strip()!=tr(lang,"YES","ANO"):
+    if input(t(lang, 'key_menu.type_token_to_continue', token=confirmation_token(lang))).strip()!=confirmation_token(lang):
         return
     if not vault.socket():
         raise ValueError("Vault locked")
@@ -142,18 +137,18 @@ def wizard(vault, lang, theme):
         raise ValueError("Profiles changed. Verify again.")
     profiles[index] = updated
     tools.write_profiles("servers",profiles)
-    print(tr(lang,"Verified and saved","Ověřeno a uloženo"))
+    print(t(lang, 'vault.verified_and_saved'))
 
 
 def menu(vault,lang,theme):
     while True:
-        menus.heading(tr(lang,"Secure Vault","Trezor SSH"),theme)
-        status = tr(lang,"Unlocked","Odemčeno") if vault.socket() else tr(lang,"Locked","Zamčeno")
-        print(status, "·", f"{vault.minutes} min" if vault.minutes else tr(lang,"Session","Relace"))
-        for number,en,cs in (("1","Add server to vault","Přidat server do trezoru"),
-                             ("2","Unlock","Odemknout"),("3","Lock","Zamknout"),
-                             ("4","Idle timeout","Zamykání při nečinnosti"),("0","Back","Zpět")):
-            menus.option(number,tr(lang,en,cs),theme)
+        menus.heading(t(lang, 'app.secure_vault'),theme)
+        status = t(lang, 'vault.unlocked') if vault.socket() else t(lang, 'vault.locked')
+        print(status, "·", f"{vault.minutes} min" if vault.minutes else t(lang, 'vault.session'))
+        for number,message_id in (("1",'vault.add_server_to_vault'),
+                             ("2",'vault.unlock'),("3",'vault.lock'),
+                             ("4",'vault.idle_timeout'),("0",'common.back')):
+            menus.option(number,t(lang, message_id),theme)
         choice = input("> ").strip()
         if choice in ("","0"):
             return
@@ -165,7 +160,7 @@ def menu(vault,lang,theme):
         elif choice=="3":
             vault.lock()
         elif choice=="4":
-            value = input(tr(lang,"Minutes (0 = session, max 24 h): ","Minuty (0 = relace, max 24 h): ")+
+            value = input(t(lang, 'vault.minutes_0_session_max_24_h')+
                           "0 / 5 / 15 / 30 / 60 > ").strip()
             if value in map(str,TIMEOUTS):
                 vault.configure(int(value))

@@ -3,9 +3,9 @@ import shlex
 from . import tools, data_ui, network_views
 from .banner import color
 from .config import THEMES
+from .i18n import affirmative_answers, t
 
-def tr(lang, en, cs):
-    return cs if lang == "cs" else en
+
 
 def heading(title, theme):
     primary, accent = THEMES[theme]
@@ -23,26 +23,25 @@ def option(number, title, theme):
 def finish(theme):
     print(color(" ━━━━━━" if theme == "hi-tech" else "╰──", THEMES[theme][0]))
 
-def field(lang, en, cs, previous=""):
-    prompt = tr(lang, en, cs)
+def field(lang, message_id, previous=""):
+    prompt = t(lang, message_id)
     value = input(f"{prompt} [{previous}]: " if previous else f"{prompt}: ").strip()
     return value or previous
 
 def pause(lang):
-    input(tr(lang, "Press Enter to return", "Stiskni Enter pro návrat"))
+    input(t(lang, 'common.press_enter_return'))
 
 def edit_entry(kind, lang, old=None):
     old = old or {}
-    name = field(lang, "Name", "Název", old.get("name", ""))
+    name = field(lang, 'catalog.name', old.get("name", ""))
     if kind == "servers":
-        target = field(lang, "Host / IP", "Host / IP", old.get("host", ""))
-        user = field(lang, "SSH username", "SSH uživatel", old.get("user", ""))
-        port = field(lang, "Port", "Port", str(old.get("port", 22)))
-        key = field(lang, "Private key path (optional, '-' clears)", "Cesta ke klíči (volitelná, '-' vymaže)", old.get("key", ""))
+        target = field(lang, 'menus.host_ip', old.get("host", ""))
+        user = field(lang, 'menus.ssh_username', old.get("user", ""))
+        port = field(lang, 'menus.port', str(old.get("port", 22)))
+        key = field(lang, 'menus.private_key_path_optional_clears', old.get("key", ""))
         return tools.ssh_profile(dict(old, name=name, host=target, user=user, port=port, key="" if key == "-" else key))
     from getpass import getpass
-    command = getpass(tr(lang, "Command (hidden input; no secrets; Enter keeps old): ",
-                         "Příkaz (skrytý vstup; bez tajných údajů; Enter ponechá původní): ")).strip() or old.get("command", "")
+    command = getpass(t(lang, 'menus.command_hidden_input_no_secrets_enter_keeps')).strip() or old.get("command", "")
     tools.reject_secret(command)
     return tools.app_profile(dict(name=name, command=command))
 
@@ -58,36 +57,35 @@ def index_for(entries, lang):
             visible.add(i)
             print(f"{i:02}  {entry['name']}")
         if not visible:
-            print(tr(lang, "No matches", "Žádné výsledky"))
-        value = input(tr(lang, "Number, /search, / for all, Enter to cancel: ",
-                         "Číslo, /hledat, / pro vše, Enter zruší: ")).strip()
+            print(t(lang, 'hub.no_matches'))
+        value = input(t(lang, 'menus.number_search_for_all_enter_to_cancel')).strip()
         if not value:
             return None
         if value.startswith("/"):
             query = value[1:].strip().casefold()
             continue
         if not value.isascii() or not value.isdigit() or int(value) not in visible:
-            raise ValueError(tr(lang, "Invalid number", "Neplatné číslo"))
+            raise ValueError(t(lang, 'menus.invalid_number'))
         return int(value) - 1
 
 def profiles(kind, lang, theme):
-    title = tr(lang, "SSH manager", "Správce SSH") if kind == "servers" else tr(lang, "Applications", "Aplikace")
+    title = t(lang, 'app.ssh_manager') if kind == "servers" else t(lang, 'menus.applications')
     while True:
         try:
             entries = tools.read_profiles(kind)
-            headers=("#",tr(lang,"Name","Název"))
+            headers=("#",t(lang, 'catalog.name'))
             rows=[(i,entry["name"]) for i,entry in enumerate(entries,1)]
             if kind=="servers":
                 headers+=("Host / IP","SSH", "Port")
                 rows=[(i,entry["name"],entry["host"],entry["user"],entry["port"]) for i,entry in enumerate(entries,1)]
             print(data_ui.render(f"{title} ({len(entries)})",headers,rows,theme))
-            heading(tr(lang,"Actions","Akce"),theme)
+            heading(t(lang, 'menus.actions'),theme)
             if not entries:
-                print("│ " + tr(lang, "No profiles yet", "Zatím žádné profily"))
-            for n, en, cs in (("1", "Connect / Run", "Připojit / Spustit"),
-                              ("2", "Add", "Přidat"), ("3", "Edit", "Upravit"),
-                              ("4", "Delete", "Odstranit"), ("0", "Back", "Zpět")):
-                option(n, tr(lang, en, cs), theme)
+                print("│ " + t(lang, 'menus.no_profiles_yet'))
+            for n, message_id in (("1", 'menus.connect_run'),
+                              ("2", 'menus.add'), ("3", 'menus.edit'),
+                              ("4", 'menus.delete'), ("0", 'common.back')):
+                option(n, t(lang, message_id), theme)
             finish(theme)
             choice = input("> ").strip()
             if choice in ("0", "00", ""):
@@ -107,7 +105,7 @@ def profiles(kind, lang, theme):
                 entries[i] = edit_entry(kind, lang, entries[i])
                 tools.write_profiles(kind, entries)
             elif choice == "4":
-                if input(tr(lang, "Delete profile? [y/N]: ", "Odstranit profil? [a/N]: ")).lower() in (("a", "ano") if lang == "cs" else ("y", "yes")):
+                if input(t(lang, 'common.delete_profile_confirm')).lower() in affirmative_answers(lang):
                     entries.pop(i)
                     tools.write_profiles(kind, entries)
             elif choice == "1":
@@ -115,27 +113,27 @@ def profiles(kind, lang, theme):
                 args = tools.ssh_args(entry) if kind == "servers" else shlex.split(entry["command"])
                 if kind == "applications":
                     tools.reject_secret(entry["command"])
-                    print(tr(lang, "Running saved application: ", "Spouštím uloženou aplikaci: ") + entry["name"])
+                    print(t(lang, 'menus.running_saved_application') + entry["name"])
                 else:
-                    print(tr(lang, "Connecting: ", "Připojuji: ") + entry["name"])
-                if kind == "applications" and input(tr(lang, "Run this command? [y/N]: ", "Spustit příkaz? [a/N]: ")).lower() not in (("a", "ano") if lang == "cs" else ("y", "yes")):
+                    print(t(lang, 'menus.connecting') + entry["name"])
+                if kind == "applications" and input(t(lang, 'menus.run_this_command_y_n')).lower() not in affirmative_answers(lang):
                     continue
-                print(tr(lang,"Exit code: ","Návratový kód: ")+f"{tools.run(args)}")
+                print(t(lang, 'docker.exit_code')+f"{tools.run(args)}")
                 pause(lang)
         except (ValueError, KeyError, TypeError, OSError) as exc:
-            print(tr(lang, "Error: ", "Chyba: ") + str(exc))
+            print(t(lang, 'common.error_prefix') + str(exc))
             pause(lang)
             return
 
 def network(lang, theme):
     while True:
-        heading(tr(lang, "Network tools", "Síťové nástroje"), theme)
-        for n, en, cs in (("1", "Ping (4 packets)", "Ping (4 pakety)"),
-                          ("2", "DNS lookup", "DNS překlad"),
-                          ("3", "TCP port check", "Kontrola TCP portu"),
-                          ("4", "Local IP interfaces", "Místní IP rozhraní"),
-                          ("0", "Back", "Zpět")):
-            option(n, tr(lang, en, cs), theme)
+        heading(t(lang, 'app.network_tools'), theme)
+        for n, message_id in (("1", 'menus.ping_4_packets'),
+                          ("2", 'menus.dns_lookup'),
+                          ("3", 'menus.tcp_port_check'),
+                          ("4", 'menus.local_ip_interfaces'),
+                          ("0", 'common.back')):
+            option(n, t(lang, message_id), theme)
         finish(theme)
         choice = input("> ").strip()
         if choice in ("0", "00", ""):
@@ -145,44 +143,43 @@ def network(lang, theme):
             if choice == "4":
                 code,lines = tools.local_network(runner=tools.capture_read)
             elif choice in ("1", "2", "3"):
-                target = field(lang, "Host / IP", "Host / IP")
+                target = field(lang, 'menus.host_ip')
                 if choice == "1":
                     code,lines = tools.ping(target,runner=tools.capture_read)
                 elif choice == "2":
                     code,lines = tools.resolve(target,runner=tools.capture_read)
                 else:
-                    number = field(lang, "TCP port", "TCP port")
+                    number = field(lang, 'menus.tcp_port')
                     code,lines = tools.tcp_check(target,number,runner=tools.capture_read)
             else:
                 continue
             rows=network_views.network_rows(choice,target,number,code,lines,lang)
-            data_ui.browse(tr(lang,"NETWORK RESULT","SÍŤOVÝ VÝSLEDEK"),
-                           (tr(lang,"Field","Položka"),tr(lang,"Value","Hodnota")),rows,theme,lang)
+            data_ui.browse(t(lang, 'menus.network_result'),
+                           (t(lang, 'table.field'),t(lang, 'table.value')),rows,theme,lang)
         except (ValueError, OSError) as exc:
-            print(tr(lang, "Error: ", "Chyba: ") + str(exc))
+            print(t(lang, 'common.error_prefix') + str(exc))
         pause(lang)
 
 def updates(lang, theme="ice-blue"):
     from pathlib import Path
     from . import __version__
-    rows=[(tr(lang,"Installed version","Instalovaná verze"),__version__)]
+    rows=[(t(lang, 'menus.installed_version'),__version__)]
     revision = Path(__file__).resolve().parent.parent / "REVISION"
     try:
         installed=revision.read_text(encoding="ascii").strip()
     except OSError:
         installed=None
-    rows.append((tr(lang,"Installed commit","Instalovaný commit"),installed))
+    rows.append((t(lang, 'menus.installed_commit'),installed))
     try:
         code,lines=tools.update_info(runner=tools.capture_read)
         remote=next((line.split()[0] for line in lines if line.endswith("refs/heads/main") and line.split()),None)
-        rows.append((tr(lang,"Remote main commit","Vzdálený commit main"),remote))
-        rows.append((tr(lang,"Result","Výsledek"),"OK" if code==0 and remote else "ERROR"))
+        rows.append((t(lang, 'menus.remote_main_commit'),remote))
+        rows.append((t(lang, 'menus.result'),"OK" if code==0 and remote else "ERROR"))
         if installed and remote and code==0:
-            rows.append((tr(lang,"Comparison","Porovnání"),tr(lang,"Current revision","Shodná revize") if installed==remote else tr(lang,"Different revision","Odlišná revize")))
+            rows.append((t(lang, 'menus.comparison'),t(lang, 'menus.current_revision') if installed==remote else t(lang, 'menus.different_revision')))
         if code:
-            rows.extend((tr(lang,"Diagnostic","Diagnostika"),line) for line in lines)
+            rows.extend((t(lang, 'menus.diagnostic'),line) for line in lines)
     except (ValueError, OSError) as exc:
-        rows.append((tr(lang,"Error","Chyba"),str(exc)))
-    print(data_ui.pairs(tr(lang,"UPDATE CHECK","KONTROLA AKTUALIZACÍ"),rows,theme,lang))
-    print(tr(lang,"Compare commits; update manually from your checkout.",
-             "Porovnej commity; aktualizaci spusť ručně ze svého klonu."))
+        rows.append((t(lang, 'menus.error'),str(exc)))
+    print(data_ui.pairs(t(lang, 'menus.update_check'),rows,theme,lang))
+    print(t(lang, 'menus.compare_commits_update_manually_from_your_checkout'))
