@@ -72,7 +72,22 @@ def execute(profile, action, container=None, sudo=False, confirmed=False, sessio
         raise ValueError("Explicit confirmation required")
     if action in MUTATIONS and not re.fullmatch(r"[a-f0-9]{64}", container or ""):
         raise ValueError("A full container ID is required for changes")
-    return docker_list.safe_run(command_args(profile, action, container, sudo, session))
+    timeout = (None if action == "live" else docker_list.MUTATION_TIMEOUT
+               if action in MUTATIONS else docker_list.READ_TIMEOUT)
+    return docker_list.safe_run(command_args(profile, action, container, sudo, session),
+                                timeout=timeout)
+
+def report_stopped(lang, error, mutation=False):
+    if isinstance(error, docker_list.CommandTimeout):
+        message = 'docker.deadline_exceeded'
+    elif isinstance(error, docker_list.CommandCancelled):
+        message = 'docker.command_cancelled'
+    else:
+        message = 'docker.output_limit_exceeded'
+    print("\n" + t(lang, message))
+    if mutation:
+        print(t(lang, 'docker.remote_outcome_unknown'))
+
 
 def show_result(profile, action, lang, theme, container=None, sudo=False, confirmed=False, session=None):
     if action not in docker_views.ACTIONS:
@@ -143,6 +158,14 @@ def detail(profile, row, lang, theme, sudo, session):
             if action=="live":
                 print(t(lang, 'docker.ctrl_c_stops_following'),flush=True)
             code=show_result(profile,action,lang,theme,row["id"],sudo=sudo,confirmed=approved,session=session)
+        except docker_list.CommandStopped as exc:
+            if action == "live" and isinstance(exc, docker_list.CommandCancelled):
+                continue
+            report_stopped(lang, exc, action in MUTATIONS)
+            menus.pause(lang)
+            if action in MUTATIONS:
+                return
+            continue
         except KeyboardInterrupt:
             if action in ("live","web"):
                 continue
@@ -216,6 +239,7 @@ def menu(lang, theme):
             action = next((a for n, a, _ in actions if n == choice), None)
             if action is None:
                 continue
+            mutation_started = False
             try:
                 if action == "catalog":
                     from . import catalog
@@ -246,10 +270,13 @@ def menu(lang, theme):
                     continue
                 if action == "logs":
                     print(t(lang, 'docker.logs_may_contain_secrets_do_not_share'))
+                mutation_started = action in MUTATIONS
                 result = show_result(profile, action, lang, theme, target, sudo=sudo, confirmed=approved, session=session)
                 print(t(lang, 'docker.exit_code')+f"{result}")
                 if result:
                     print(t(lang, 'docker.check_the_ssh_docker_error_above'))
+            except docker_list.CommandStopped as exc:
+                report_stopped(lang, exc, mutation_started)
             except (ValueError, OSError) as exc:
                 print(t(lang, 'common.error_prefix') + str(exc))
             except KeyboardInterrupt:

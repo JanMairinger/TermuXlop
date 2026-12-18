@@ -2,10 +2,15 @@
 """Capture structured Docker rows while forwarding interactive SSH/sudo prompts."""
 import codecs
 import json
+import os
 import re
+import selectors
+import signal
 import subprocess
 import sys
-from .banner import color
+import termios
+import time
+from contextlib import contextmanager
 
 MARKER = b"TXLP:"
 FORMAT = "TXLP:{{json .}}"
@@ -125,46 +130,194 @@ class SafeOutput:
         self.output.write("".join(c for c in text if c.isprintable()).encode("utf-8"))
         self.flush()
 
-def safe_run(args):
-    out = SafeOutput(sys.stdout.buffer)
-    with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
-        try:
-            while True:
-                chunk = proc.stdout.read1(4096)
-                if not chunk:
-                    break
-                out.write(chunk)
-                out.flush()
-            out.finish()
-            return proc.wait()
-        except BaseException:
-            if proc.poll() is None:
-                proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-            raise
+# Includes connection and authentication, not just remote execution. The
+# catalog needs a longer cap because it can pull an image before starting it.
+READ_TIMEOUT = 60
+MUTATION_TIMEOUT = 120
+DEPLOY_TIMEOUT = 300
+OUTPUT_LIMIT = 8 * 1024 * 1024
+TERM_GRACE = 0.25
+KILL_GRACE = 1.0
 
-def capture(args, parser=parse_row):
-    # stdin and stderr stay attached to the terminal for SSH authentication.
-    # Remote PTY output is read from stdout, with prompts forwarded immediately.
-    with subprocess.Popen(args, stdout=subprocess.PIPE) as proc:
+
+class CommandStopped(Exception):
+    """Finite command stopped before a trustworthy remote outcome."""
+
+
+class CommandTimeout(CommandStopped):
+    pass
+
+
+class CommandCancelled(CommandStopped):
+    pass
+
+
+class CommandOutputLimit(CommandStopped):
+    pass
+
+
+def _remaining(deadline):
+    if deadline is None:
+        return None
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise CommandTimeout
+    return left
+
+
+@contextmanager
+def _io_deadline(deadline):
+    if deadline is None:
+        yield
+        return
+    # Finite Docker I/O runs on the main CLI thread. Guard not only pipe reads
+    # but also blocking writes to a stopped terminal or a full redirected pipe.
+    def expired(_signum, _frame):
+        raise CommandTimeout
+
+    handler = signal.signal(signal.SIGALRM, expired)
+    started = time.monotonic()
+    previous = None
+    try:
+        previous = signal.setitimer(signal.ITIMER_REAL, _remaining(deadline))
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, handler)
+        if previous is not None and previous[0]:
+            signal.setitimer(signal.ITIMER_REAL, max(.000001, previous[0] - (time.monotonic() - started)),
+                             previous[1])
+
+
+class _Reader:
+    """Deadline covers both waiting for stdout and waiting after stdout closes."""
+    def __init__(self, fd, selector, deadline, limit):
+        self.fd = fd
+        self.selector = selector
+        self.deadline = deadline
+        self.limit = limit
+
+    def read1(self, size):
+        if not self.selector.select(_remaining(self.deadline)):
+            raise CommandTimeout
+        data = os.read(self.fd, size)
+        if self.limit is not None:
+            self.limit -= len(data)
+            if self.limit < 0:
+                raise CommandOutputLimit
+        return data
+
+
+def _signal_group(pid, signum):
+    try:
+        os.killpg(pid, signum)
+    except ProcessLookupError:
+        pass
+
+
+def _stop(proc):
+    # Don't reap the group leader before signaling the group: ProxyJump may
+    # retain the pipe or outlive ssh itself. Keep its process ID reserved.
+    _signal_group(proc.pid, signal.SIGTERM)
+    try:
+        time.sleep(TERM_GRACE)
+    finally:
+        _signal_group(proc.pid, signal.SIGKILL)
         try:
-            output = SafeOutput(sys.stdout.buffer)
-            rows = consume(proc.stdout, output, parser)
-            output.finish()
-            code = proc.wait()
+            proc.wait(timeout=KILL_GRACE)
+        except subprocess.TimeoutExpired as exc:
+            raise OSError("Local SSH process did not exit after SIGKILL") from exc
+
+
+@contextmanager
+def _terminal():
+    fd = None
+    state = None
+    owner = os.getpgrp()
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
+        if os.tcgetpgrp(fd) == owner:
+            state = termios.tcgetattr(fd)
+    except (OSError, termios.error):
+        pass
+    if state is None:
+        if fd is not None:
+            os.close(fd)
+        yield None
+        return
+    # A child in a new foreground process group can still read /dev/tty for
+    # OpenSSH auth. Ignore SIGTTOU in the parent only during job-control calls.
+    try:
+        yield fd
+    finally:
+        handler = signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+        try:
+            os.tcsetpgrp(fd, owner)
+            termios.tcsetattr(fd, termios.TCSANOW, state)
+        finally:
+            signal.signal(signal.SIGTTOU, handler)
+            os.close(fd)
+
+
+def _foreground(fd, pid):
+    handler = signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+    try:
+        os.tcsetpgrp(fd, pid)
+    finally:
+        signal.signal(signal.SIGTTOU, handler)
+    # ssh may have tried to read from the TTY before the handoff.
+    _signal_group(pid, signal.SIGCONT)
+
+
+def _run(args, timeout, parser=None):
+    deadline = None if timeout is None else time.monotonic() + timeout
+    with _terminal() as tty:
+        # Python 3.10 has no Popen(process_group=...), so use only setpgrp in
+        # the child for the single-threaded CLI. Without TTY, setsid suffices.
+        # Leave stdin/stderr attached for passwords, host keys and sudo.
+        proc = subprocess.Popen(args, stdout=subprocess.PIPE,
+                                preexec_fn=os.setpgrp if tty is not None else None,
+                                start_new_session=tty is None)
+        try:
+            if tty is not None:
+                _foreground(tty, proc.pid)
+            with _io_deadline(deadline):
+                output = SafeOutput(sys.stdout.buffer)
+                fd = proc.stdout.fileno()
+                with selectors.DefaultSelector() as selector:
+                    selector.register(fd, selectors.EVENT_READ)
+                    reader = _Reader(fd, selector, deadline, OUTPUT_LIMIT if timeout is not None else None)
+                    if parser is None:
+                        while chunk := reader.read1(4096):
+                            output.write(chunk)
+                            output.flush()
+                        rows = None
+                    else:
+                        rows = consume(reader, output, parser)
+                output.finish()
+            code = proc.wait(timeout=_remaining(deadline))
+        except subprocess.TimeoutExpired:
+            _stop(proc)
+            raise CommandTimeout from None
+        except KeyboardInterrupt:
+            _stop(proc)
+            raise CommandCancelled from None
         except BaseException:
-            if proc.poll() is None:
-                proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+            _stop(proc)
             raise
+        finally:
+            proc.stdout.close()
+    if code in (-signal.SIGINT, 128 + signal.SIGINT):
+        raise CommandCancelled
+    return code, rows
+
+
+def safe_run(args, *, timeout=READ_TIMEOUT):
+    return _run(args, timeout)[0]
+
+
+def capture(args, parser=parse_row, *, timeout=READ_TIMEOUT):
+    code, rows = _run(args, timeout, parser)
     if code != 0:
         raise ValueError(f"SSH/Docker exit code: {code}")
     return rows

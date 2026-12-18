@@ -141,7 +141,7 @@ bash install.sh
 termuxlop
 ```
 
-The installer copies the application into `~/.local/share/termuxlop` and creates a launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, run `bash uninstall.sh` from the matching checkout; personal settings and SSH keys are retained.
+The installer validates a full program copy under `~/.local/share/termuxlop` before switching the launcher in `$PREFIX/bin`. It does not modify shell startup files. To update, review changes, run `git pull --ff-only` and repeat `bash install.sh`. To uninstall, exit TermuXlop and run `bash uninstall.sh` from the matching checkout; settings, SSH keys and Vault are retained. See [installation recovery and rollback](docs/stability-0.13.md).
 
 Ping normally uses the existing Termux/Android `ping` command; `iputils` is not a required package. Check availability with `command -v ping`. OpenSSH and iproute2 are only needed for their respective tools; Android may restrict local interface information. AI model API checks additionally need curl where the request runs. Local inference needs a compatible llama-server and a GGUF model you supply.
 
