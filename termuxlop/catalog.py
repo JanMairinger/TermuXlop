@@ -75,7 +75,12 @@ def menu(profile,lang,theme,sudo,session):
     token = confirmation_token(lang)
     if input(t(lang, 'catalog.type_token_to_deploy', token=token)).strip()!=token:
         return False
-    if docker_list.safe_run(args):
+    try:
+        code = docker_list.safe_run(args, timeout=docker_list.DEPLOY_TIMEOUT)
+    except docker_list.CommandStopped as exc:
+        docker.report_stopped(lang, exc, mutation=True)
+        return True
+    if code:
         print(t(lang, 'catalog.deployment_failed_or_interrupted_check_containers_and'))
         return True
     print(t(lang, 'catalog.docker_accepted_the_request_checking_status'))

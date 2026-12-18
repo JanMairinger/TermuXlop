@@ -43,6 +43,11 @@ nor the published release was changed.
 
 ## Safe Android smoke (separate from normal settings)
 
+This procedure is for the localization-only PR #9. For the stacked installer
+and Docker changes, use the [stability candidate smoke](stability-0.13.md#android-smoke).
+The version string remains `0.12.0` until a release is approved. Verify the
+exact PR #9 checkout inside the QA subshell using `REVISION`.
+
 Use a fresh shell in Termux with `bash`, `git`, and `python` already installed.
 This uses a temporary HOME and fake PREFIX to avoid replacing your normal launcher
 or copying any settings, real keys or Vault. Use the reviewed PR head SHA when
@@ -64,6 +69,7 @@ prompted, not an unreviewed newer branch tip.
   unset SSH_AUTH_SOCK SSH_AGENT_PID
   bash "$base/src/install.sh"
   cd "$base"
+  test "$(cat "$HOME/.local/share/termuxlop/REVISION")" = "$sha"
   "$PREFIX/bin/termuxlop" --version
   "$PREFIX/bin/termuxlop"
 )
