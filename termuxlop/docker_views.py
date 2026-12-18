@@ -2,34 +2,30 @@
 """Structured read-only Docker screens, using fixed CLI commands and field allowlists."""
 import json
 from . import data_ui
+from .i18n import t
 
-# Docker CLI formatter keys, not display-column offsets.
+# Display IDs are independent of Docker CLI formatter keys.
+_STATS_VIEW = (
+    "docker.stats_title",
+    ("catalog.name","docker.cpu_percent","docker.ram","docker.ram_percent",
+     "docker.network_i_o","docker.block_i_o","docker.pids"),
+    ("Name","CPUPerc","MemUsage","MemPerc","NetIO","BlockIO","PIDs"),
+)
 VIEWS = {
-    "stats": ("CPU / RAM / I/O", ("Name","CPU %","RAM","RAM %","Network I/O","Block I/O","PIDs"),
-              ("Name","CPUPerc","MemUsage","MemPerc","NetIO","BlockIO","PIDs")),
-    "container_stats": ("CPU / RAM / I/O", ("Name","CPU %","RAM","RAM %","Network I/O","Block I/O","PIDs"),
-                        ("Name","CPUPerc","MemUsage","MemPerc","NetIO","BlockIO","PIDs")),
-    "images": ("DOCKER IMAGES", ("Repository","Tag","ID","Created","Size"),
+    "stats": _STATS_VIEW,
+    "container_stats": _STATS_VIEW,
+    "images": ('docker.docker_images', ('docker.repository', 'docker.tag', 'docker.id', 'docker.created','ai.menu.size'),
                ("Repository","Tag","ID","CreatedSince","Size")),
-    "compose": ("COMPOSE PROJECTS", ("Name","Status","Config files"),
+    "compose": ('docker.compose_projects_2', ('catalog.name','docker.status_2','docker.config_files'),
                 ("Name","Status","ConfigFiles")),
-    "disk": ("DOCKER DISK", ("Type","Total","Active","Size","Reclaimable"),
+    "disk": ('docker.docker_disk', ('docker.type','docker.total','docker.active','ai.menu.size','docker.reclaimable'),
              ("Type","TotalCount","Active","Size","Reclaimable")),
-    "networks": ("DOCKER NETWORKS", ("Name","ID","Driver","Scope"),
+    "networks": ('docker.docker_networks_2', ('catalog.name', 'docker.id', 'docker.driver','docker.scope'),
                  ("Name","ID","Driver","Scope")),
-    "volumes": ("DOCKER VOLUMES", ("Name","Driver","Scope"),
+    "volumes": ('docker.docker_volumes_2', ('catalog.name','docker.driver','docker.scope'),
                 ("Name","Driver","Scope")),
 }
-CS = {
-    "Name":"Název","Repository":"Repozitář","Created":"Vytvořeno","Size":"Velikost",
-    "Status":"Stav","Config files":"Konfigurace","Type":"Typ","Total":"Celkem",
-    "Active":"Aktivní","Reclaimable":"Uvolnitelné","Driver":"Ovladač","Scope":"Rozsah",
-    "Network I/O":"Síť I/O","Block I/O":"Disk I/O","PIDs":"Procesy",
-    "DOCKER IMAGES":"DOCKER / OBRAZY","COMPOSE PROJECTS":"DOCKER / COMPOSE",
-    "DOCKER DISK":"DOCKER / DISKY","DOCKER NETWORKS":"DOCKER / SÍTĚ",
-    "DOCKER VOLUMES":"DOCKER / SVAZKY","DOCKER VERSION":"DOCKER / VERZE",
-    "DOCKER INFO":"DOCKER / SERVER","DOCKER INSPECT":"DOCKER / DETAIL",
-}
+
 # The remote shell script is constant. "$@" contains only the existing allowlisted
 # Docker argv. Capture stdout separately; stderr/sudo prompts stay on the PTY.
 # A nonzero Docker exit is propagated. No remote file or configuration is written.
@@ -74,13 +70,12 @@ def objects(lines, array=False):
     return result
 
 def view(action, lines, lang):
-    translate = lambda s: CS.get(s,s) if lang=="cs" else s
     if action in VIEWS:
         title, headers, keys = VIEWS[action]
         records = objects(lines, action=="compose")
         rows = [tuple(scalar(row.get(k)) for k in keys) for row in records]
-        return translate(title), tuple(map(translate,headers)), rows
-    headers = (data_ui.tr(lang,"Field","Položka"),data_ui.tr(lang,"Value","Hodnota"))
+        return t(lang, title), tuple(t(lang, header) for header in headers), rows
+    headers = (t(lang, 'table.field'),t(lang, 'table.value'))
     if action == "version":
         obj = objects(lines)
         if len(obj)!=1:
@@ -94,8 +89,8 @@ def view(action, lines, lang):
                         rows.append((part+" / "+key, scalar(section[key])))
             else:
                 rows.append((part,"N/A"))
-        return translate("DOCKER VERSION"),headers,rows
+        return t(lang, 'docker.docker_version'),headers,rows
     if action not in ("info","inspect"):
         raise ValueError("Unsupported result view")
     # Existing Docker templates explicitly exclude environment variables.
-    return translate("DOCKER "+action.upper()),headers,data_ui.text_pairs(lines)
+    return t(lang, 'docker.docker_info' if action == "info" else 'docker.docker_inspect'),headers,data_ui.text_pairs(lines)

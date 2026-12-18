@@ -5,9 +5,9 @@ import textwrap
 from .banner import color
 from .config import THEMES
 from .docker_ui import cells, clear, fit, panel, GREEN, RED, AMBER, WHITE
+from .i18n import t
 
-def tr(lang, en, cs):
-    return cs if lang == "cs" else en
+
 
 def value_text(value):
     return "N/A" if value is None else cells(value)
@@ -78,7 +78,7 @@ def render(title, headers, rows, theme, width=None):
     return "\n".join(out)
 
 def pairs(title, rows, theme, lang):
-    return render(title, (tr(lang,"Field","Položka"),tr(lang,"Value","Hodnota")), rows, theme)
+    return render(title, (t(lang, 'table.field'),t(lang, 'table.value')), rows, theme)
 
 def browse(title, headers, rows, theme, lang):
     """Local paging: no extra network requests; terminal scroll keeps long values."""
@@ -90,10 +90,10 @@ def browse(title, headers, rows, theme, lang):
         clear()
         print(render(title, headers, rows[page*size:(page+1)*size], theme))
         if not rows:
-            print(tr(lang,"No records","Žádné záznamy"))
+            print(t(lang, 'table.no_records'))
         if pages == 1:
             return
-        print(f"{page+1}/{pages} | {tr(lang,'N Next | P Previous | 0 Back','N Další | P Předchozí | 0 Zpět')}")
+        print(f"{page+1}/{pages} | {t(lang, 'table.n_next_p_previous_0_back')}")
         key = input("> ").strip().lower()
         if key in ("","0","q"):
             return

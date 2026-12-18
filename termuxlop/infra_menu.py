@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Infrastructure memory screens; all network operations explicit."""
 from . import infra_memory as mem, tools, data_ui, menus, bios
+from .i18n import affirmative_answers, t
 
 def yes(lang,prompt):
-    return input(prompt+(" [a/N]: " if lang=="cs" else " [y/N]: ")).strip().lower() in (("a","ano") if lang=="cs" else ("y","yes"))
+    return input(prompt+t(lang, "common.yes_no_suffix")).strip().lower() in affirmative_answers(lang)
 
 def overview(lang,theme):
     observed=mem.read("observed")
     documented=mem.read("documented")
-    tr=menus.tr
-    print(data_ui.pairs(tr(lang,"INFRASTRUCTURE MEMORY","PAMĚŤ INFRASTRUKTURY"),[
+    print(data_ui.pairs(t(lang, 'infra_menu.infrastructure_memory'),[
         ("SSH snapshot",observed["checked"] if observed else "N/A"),
         ("Source",documented["source"] if documented else "N/A"),
         ("Repository",documented["repo"] if documented else "N/A"),
@@ -21,8 +21,7 @@ def overview(lang,theme):
     if documented:
         print(data_ui.render("DOCUMENTED / REPOSITORY",("Server","Recorded containers"),
               [(s["name"],len(s["containers"])) for s in documented["manifest"]["servers"]],theme))
-    print(tr(lang,"Stored snapshots are not live status. Repository data is documentation, not authority to execute.",
-                  "Uložené snímky nejsou živý stav. Repozitář je dokumentace, nikoliv oprávnění k provádění akcí."))
+    print(t(lang, 'infra_menu.stored_snapshots_are_not_live_status_repository'))
 
 def inventory(lang,theme):
     for kind in ("observed","documented"):
@@ -42,23 +41,22 @@ def refresh(lang,theme):
     if not profiles:
         raise ValueError("No SSH profiles")
     print(data_ui.render("SSH TARGETS",("Server",),[(p["name"],) for p in profiles],theme))
-    if yes(lang,menus.tr(lang,"Read Docker inventories and save privately?","Načíst Docker inventuru a uložit soukromě?")):
+    if yes(lang,t(lang, 'infra_menu.read_docker_inventories_and_save_privately')):
         mem.refresh(profiles)
         overview(lang,theme)
 
 def sync(lang,theme):
     old=mem.read("documented")
     previous=old["repo"] if old and old["source"]=="GitHub documentation" else ""
-    repo=input(menus.tr(lang,"GitHub owner/repo","GitHub vlastník/repozitář")+(" ["+previous+"]" if previous else "")+": ").strip() or previous
-    ref=input(menus.tr(lang,"Branch or commit [main]: ","Větev nebo commit [main]: ")).strip() or "main"
+    repo=input(t(lang, 'infra_menu.github_owner_repo')+(" ["+previous+"]" if previous else "")+": ").strip() or previous
+    ref=input(t(lang, 'infra_menu.branch_or_commit_main')).strip() or "main"
     repo,ref=mem.repo_ref(repo,ref)
     print(data_ui.pairs("GITHUB READ ONLY",[("Repo",repo),("Ref",ref),("File",mem.MANIFEST)],theme,lang))
-    if yes(lang,menus.tr(lang,"Import documentation via existing gh login?","Načíst dokumentaci přes existující gh přihlášení?")):
+    if yes(lang,t(lang, 'infra_menu.import_documentation_via_existing_gh_login')):
         mem.sync(repo,ref)
         overview(lang,theme)
 
 def sync_gitea(lang,theme):
-    tr=menus.tr
     profiles=tools.read_profiles("servers")
     if not profiles:
         raise ValueError("No SSH profiles")
@@ -70,17 +68,16 @@ def sync_gitea(lang,theme):
         return
     p=profiles[index]
     previous=old.get("repo","")
-    repo=input(menus.tr(lang,"Gitea owner/repo","Gitea vlastník/repozitář")+(" ["+previous+"]" if previous else "")+": ").strip() or previous
+    repo=input(t(lang, 'infra_menu.gitea_owner_repo')+(" ["+previous+"]" if previous else "")+": ").strip() or previous
     ref_default=old.get("ref","main")
-    ref=input(menus.tr(lang,"Branch [","Větev [")+ref_default+"]: ").strip() or ref_default
+    ref=input(t(lang, 'infra_menu.branch')+ref_default+"]: ").strip() or ref_default
     default=old.get("gitea_container","gitea")
-    container=input(menus.tr(lang,"Gitea Docker container [","Kontejner Gitea [")+default+"]: ").strip() or default
+    container=input(t(lang, 'infra_menu.gitea_docker_container')+default+"]: ").strip() or default
     mem.gitea_args(p,repo,ref,container)
     print(data_ui.pairs("GITEA / SSH READ ONLY",[
         ("SSH server",p["name"]),("Repository",repo),("Branch",ref),
         ("Docker",container),("File",mem.MANIFEST)],theme,lang))
-    if yes(lang,tr(lang,"Read committed inventory from Gitea and store locally?",
-                       "Načíst verzovanou inventuru z Gitey a uložit lokálně?")):
+    if yes(lang,t(lang, 'infra_menu.read_committed_inventory_from_gitea_and_store')):
         mem.sync_gitea(p,repo,ref,container)
         overview(lang,theme)
 
@@ -95,9 +92,8 @@ def find_documented(term,lang,theme):
     if rows:
         data_ui.browse("DOCUMENTED / "+term,("Server","Container","Image","Recorded state"),rows,theme,lang)
     else:
-        print(menus.tr(lang,"No matching record in imported documentation.","V importované dokumentaci nebyla nalezena shoda."))
-    print(menus.tr(lang,"Saved documentation only. Import time is not measurement time.",
-                        "Pouze uložená dokumentace. Čas importu není čas měření."))
+        print(t(lang, 'infra_menu.no_matching_record_in_imported_documentation'))
+    print(t(lang, 'infra_menu.saved_documentation_only_import_time_is_not'))
 
 def differences(lang,theme):
     a,b=mem.read("observed"),mem.read("documented")
@@ -108,31 +104,28 @@ def differences(lang,theme):
     if rows:
         data_ui.browse("DIFFERENCES",("Server","Container","Result","Note"),rows,theme,lang)
     else:
-        print(menus.tr(lang,"No differences in compared records.","V porovnaných záznamech nebyly nalezeny rozdíly."))
-    print(menus.tr(lang,"Comparison of saved data only, not current live state.",
-                        "Porovnání uložených dat, nikoliv aktuálního živého stavu."))
+        print(t(lang, 'infra_menu.no_differences_in_compared_records'))
+    print(t(lang, 'infra_menu.comparison_of_saved_data_only_not_current'))
 
 def export(lang,theme):
-    print(menus.tr(lang,"WARNING: container names, images and server labels are sensitive. Review before sharing. Use a private repository. No upload.",
-                        "POZOR: názvy serverů, kontejnerů a obrazů jsou citlivé. Před sdílením zkontroluj. Použij soukromý repozitář. Bez uploadu."))
-    if yes(lang,menus.tr(lang,"Create or replace local export?","Vytvořit nebo přepsat lokální export?")):
+    print(t(lang, 'infra_menu.warning_container_names_images_and_server_labels'))
+    if yes(lang,t(lang, 'infra_menu.create_or_replace_local_export')):
         print("LOCAL FILE: "+str(mem.export_observed(mem.read("observed"))))
 
 def menu(lang,theme):
-    tr=menus.tr
-    choices=[("1",tr(lang,"Overview","Přehled infrastruktury")),
-        ("2",tr(lang,"Refresh SSH inventory","Aktualizovat inventuru přes SSH")),
-        ("3",tr(lang,"Read stored containers","Zobrazit uložené kontejnery")),
-        ("4",tr(lang,"Import GitHub documentation","Načíst dokumentaci z GitHubu")),
-        ("5",tr(lang,"Compare snapshots","Porovnat skutečný a dokumentovaný stav")),
-        ("6",tr(lang,"Export local manifest (no upload)","Export záznamu (bez uploadu)")),
-        ("7",tr(lang,"Import Gitea via SSH","Načíst dokumentaci z Gitey přes SSH")),
-        ("8",tr(lang,"Search imported documentation","Hledat v importované dokumentaci")),
-        ("0",tr(lang,"Back","Zpět"))]
+    choices=[("1",t(lang, 'infra_menu.overview')),
+        ("2",t(lang, 'infra_menu.refresh_ssh_inventory')),
+        ("3",t(lang, 'infra_menu.read_stored_containers')),
+        ("4",t(lang, 'infra_menu.import_github_documentation')),
+        ("5",t(lang, 'infra_menu.compare_snapshots')),
+        ("6",t(lang, 'infra_menu.export_local_manifest_no_upload')),
+        ("7",t(lang, 'infra_menu.import_gitea_via_ssh')),
+        ("8",t(lang, 'infra_menu.search_imported_documentation')),
+        ("0",t(lang, 'common.back'))]
     while True:
-        used,choice=bios.choose(tr(lang,"INFRASTRUCTURE MEMORY","PAMĚŤ INFRASTRUKTURY"),choices,theme,tr(lang,"LOCAL / GIT READ ONLY","MÍSTNÍ / GIT JEN PRO ČTENÍ"),lang=lang)
+        used,choice=bios.choose(t(lang, 'infra_menu.infrastructure_memory'),choices,theme,t(lang, 'infra_menu.local_git_read_only'),lang=lang)
         if not used:
-            menus.heading(tr(lang,"INFRASTRUCTURE MEMORY","PAMĚŤ INFRASTRUKTURY"),theme)
+            menus.heading(t(lang, 'infra_menu.infrastructure_memory'),theme)
             for number,label in choices:
                 menus.option(number,label,theme)
             menus.finish(theme)
@@ -140,10 +133,10 @@ def menu(lang,theme):
         if choice in ("","0","00"):
             return
         action={"1":overview,"2":refresh,"3":inventory,"4":sync,"5":differences,"6":export,
-                "7":sync_gitea,"8":lambda l,t:find_documented(input(menus.tr(lang,"Search: ","Hledat: ")).strip(),l,t)}.get(choice)
+                "7":sync_gitea,"8":lambda l,t:find_documented(input(t(lang, 'infra_menu.search')).strip(),l,t)}.get(choice)
         if action:
             try:
                 action(lang,theme)
             except (OSError,ValueError,TypeError,KeyError) as exc:
-                print(tr(lang,"Infrastructure error: ","Chyba infrastruktury: ")+data_ui.value_text(exc))
+                print(t(lang, 'infra_menu.infrastructure_error')+data_ui.value_text(exc))
             menus.pause(lang)

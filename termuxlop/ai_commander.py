@@ -7,6 +7,7 @@ import platform
 import shutil
 from .docker_ui import cells
 from . import monitor, tools, data_ui, menus, dashboard_extra, ai_router, ai_diagnostics, ai_discovery, infra_menu
+from .i18n import affirmative_answers, t
 
 ACTIONS={
     "none":("No supported operation","Žádná podporovaná operace"),
@@ -89,7 +90,7 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
     if action not in ACTIONS:
         raise ValueError("Unsupported action")
     if action in ("none","chat"):
-        print(menus.tr(lang,"No tool executed.","Žádný nástroj nebyl spuštěn."))
+        print(t(lang, 'ai_commander.no_tool_executed'))
         return None
     if action=="service_find" and (not isinstance(lookup,str) or not ai_discovery.variants(lookup)):
         raise ValueError("Missing service name")
@@ -97,7 +98,7 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
     if action in ("server_stats","docker_stats","all_servers","all_docker") or action in ai_diagnostics.COMMANDS:
         selected=select(action,profiles,lang) if profiles else []
         if not selected:
-            print(menus.tr(lang,"No target selected.","Nebyl vybrán žádný server."))
+            print(t(lang, 'ai_commander.no_target_selected'))
             return None
         allowed={monitor.identity(p) for p in profiles}
         if any(monitor.identity(p) not in allowed for p in selected):
@@ -107,7 +108,7 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
         ("Target",", ".join(p["name"] for p in selected) or "LOCAL"),
         ("Mode","READ ONLY")]+([("Search",lookup)] if action=="service_find" else []),theme,lang))
     if not confirm():
-        print(menus.tr(lang,"Action cancelled.","Akce zrušena."))
+        print(t(lang, 'ai_commander.action_cancelled'))
         return None
     if action=="local_system":
         rows=local_rows()
@@ -169,16 +170,15 @@ def execute(action,profiles,lang,theme,cache,state,confirm,select=select_profile
     return {"servers":facts,"omitted":max(0,len(selected)-len(facts))}
 
 def summarize(facts,lang):
-    tr=menus.tr
     if "configured_servers" in facts:
-        return tr(lang,"Configured servers: ","Nastavených serverů: ")+str(facts["configured_servers"])
+        return t(lang, 'ai_commander.configured_servers')+str(facts["configured_servers"])
     if "local_system" in facts:
-        return tr(lang,"Local measurements are in the table.","Naměřené informace o zařízení jsou v tabulce.")
+        return t(lang, 'ai_commander.local_measurements_are_in_the_table')
     if "service_search" in facts:
         s=facts["service_search"]
-        return (tr(lang,"Matching running containers: ","Odpovídající běžící kontejnery: ")+str(s["running"])
-                +" | "+tr(lang,"Other states: ","Ostatní stavy: ")+str(s["other"])
-                +" | "+tr(lang,"Complete scan: ","Úplná kontrola: ")+(tr(lang,"Yes","Ano") if s["complete"] else tr(lang,"No","Ne")))
+        return (t(lang, 'ai_commander.matching_running_containers')+str(s["running"])
+                +" | "+t(lang, 'ai_commander.other_states')+str(s["other"])
+                +" | "+t(lang, 'ai_commander.complete_scan')+(t(lang, 'ai_commander.yes') if s["complete"] else t(lang, 'ai_commander.no')))
     lines=[]
     for row in facts.get("diagnostics",[]):
         lines.append(row["name"]+": "+row["status"]+(" | "+str(row["shown"])+"/"+str(row["total"]) if row["total"] is not None else ""))
@@ -190,16 +190,16 @@ def summarize(facts,lang):
                 if d is None:
                     text+=" | Docker N/A"
                 else:
-                    text+=" | "+tr(lang,"Docker running: ","Docker běží: ")+str(d["running"])
-                    text+=" | "+tr(lang,"stopped: ","zastavené: ")+str(d["stopped"])
-                    text+=" | "+tr(lang,"unhealthy: ","nezdravé: ")+str(d["unhealthy"])
+                    text+=" | "+t(lang, 'ai_commander.docker_running')+str(d["running"])
+                    text+=" | "+t(lang, 'ai_commander.stopped')+str(d["stopped"])
+                    text+=" | "+t(lang, 'ai_commander.unhealthy')+str(d["unhealthy"])
             else:
                 text+=" | CPU "+monitor.pct(row.get("cpu_pct"))
                 text+=" | RAM "+monitor.pct(row.get("memory_pct"))
                 text+=" | DSK "+monitor.pct(row.get("disk_pct"))
         lines.append(text)
     if facts.get("omitted",0):
-        lines.append(tr(lang,"More results in the table.","Další výsledky jsou v tabulce."))
+        lines.append(t(lang, 'ai_commander.more_results_in_the_table'))
     return "\n".join(lines)
 
 def reply(runtime,question,lang,theme,history):
@@ -227,15 +227,13 @@ def reply(runtime,question,lang,theme,history):
         print(f"End-to-end: {rate:.1f} tok/s")
 
 def run(runtime,lang,theme,cache,state):
-    tr=menus.tr
     history=[]
     last_targets=[]
     print(data_ui.pairs("TERMUXLOP / AI COMMANDER",[
         ("Mode","DIRECT / READ ONLY"),("Model",runtime.model.name if runtime.model is not None else "LOCAL"),
         ("Chat","STREAM / THINKING OFF REQUESTED")],theme,lang))
-    print(tr(lang,"AI Commander | Direct mode | /chat TEXT forces chat. /exit returns. Tools require confirmation.",
-                  "AI Commander | Přímý režim | /chat TEXT vynutí chat. /exit zpět. Nástroje vyžadují potvrzení."))
-    print(tr(lang,"Hello! I can chat or read server statistics.","Ahoj! Můžeme si povídat nebo zkontrolovat servery."))
+    print(t(lang, 'ai_commander.ai_commander_direct_mode_chat_text_forces'))
+    print(t(lang, 'ai_commander.hello_i_can_chat_or_read_server'))
     while runtime.running:
         question=input("AI > ").strip()
         if question in ("0","/exit"):
@@ -279,8 +277,7 @@ def run(runtime,lang,theme,cache,state):
                 reply(runtime,question,lang,theme,history)
                 continue
             if action=="none":
-                print(tr(lang,"This version only supports read-only tools. Nothing executed.",
-                              "Tato verze podporuje pouze čtení. Nic nebylo provedeno."))
+                print(t(lang, 'ai_commander.this_version_only_supports_read_only_tools'))
                 continue
             profiles=tools.read_profiles("servers") if action!="local_system" else []
             picked=[]
@@ -299,12 +296,12 @@ def run(runtime,lang,theme,cache,state):
                 picked.extend(chosen)
                 return chosen
             def confirm():
-                return input(tr(lang,"Execute read-only action? [y/N]: ","Provést pouze čtení? [a/N]: ")).strip().lower() in (("a","ano") if lang=="cs" else ("y","yes"))
+                return input(t(lang, 'ai_commander.execute_read_only_action_y_n')).strip().lower() in affirmative_answers(lang)
             facts=execute(action,profiles,lang,theme,cache,state,confirm,select=select,lookup=ai_router.service_term(question) if action=="service_find" else None)
             if facts is not None:
                 if picked:
                     last_targets=[monitor.identity(p) for p in picked]
-                print(data_ui.pairs(tr(lang,"MEASURED SUMMARY","NAMĚŘENÝ SOUHRN"),
+                print(data_ui.pairs(t(lang, 'ai_commander.measured_summary'),
                                     [(str(i),line) for i,line in enumerate(summarize(facts,lang).splitlines(),1)],theme,lang))
         except (ValueError,OSError,KeyError,TypeError,http.client.HTTPException) as exc:
-            print(tr(lang,"AI error: ","Chyba AI: ")+data_ui.value_text(exc))
+            print(t(lang, 'ai_commander.ai_error')+data_ui.value_text(exc))

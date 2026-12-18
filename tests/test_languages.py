@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 from unittest.mock import patch
-from termuxlop import __main__ as app, config, catalog, control
+from termuxlop import __main__ as app, config, catalog, control, i18n
 
 
 class LanguageTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class LanguageTests(unittest.TestCase):
                 data = config.load()
                 self.assertEqual((data["language"],data["name"]),(lang,"Test"))
                 self.assertEqual(control.tabs(lang)[-1][0],tab)
-            self.assertEqual(app.TEXT["cs"].keys(),app.TEXT["en"].keys())
+            self.assertEqual(i18n.validate("cs", complete=True).keys(), i18n.validate("en").keys())
 
     def test_catalog_confirmation_language(self):
         profile = dict(name="Lab",host="example.org",user="test",port=22)
